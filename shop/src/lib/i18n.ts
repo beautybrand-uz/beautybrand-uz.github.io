@@ -94,6 +94,11 @@ type Dict = {
     open: string;
     closed: string;
     opensAt: (t: string) => string;
+    opensTomorrow: (t: string) => string;
+    everyDay: string;
+    closesIn: string;
+    opensIn: string;
+    duration: (h: number, m: number) => string;
     phone: string;
     call: string;
     days: string[];
@@ -259,6 +264,11 @@ const ru: Dict = {
     open: "Открыто",
     closed: "Закрыто",
     opensAt: (t) => `откроется в ${t}`,
+    opensTomorrow: (t) => `откроется завтра в ${t}`,
+    everyDay: "ежедневно",
+    closesIn: "До закрытия",
+    opensIn: "До открытия",
+    duration: (h, m) => [h && `${h} ч`, m && `${m} мин`].filter(Boolean).join(" "),
     phone: "Телефон",
     call: "Позвонить",
     days: ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"],
@@ -423,6 +433,11 @@ const uz: Dict = {
     open: "Ochiq",
     closed: "Yopiq",
     opensAt: (t) => `${t} da ochiladi`,
+    opensTomorrow: (t) => `ertaga ${t} da ochiladi`,
+    everyDay: "har kuni",
+    closesIn: "Yopilishiga",
+    opensIn: "Ochilishiga",
+    duration: (h, m) => [h && `${h} soat`, m && `${m} daq`].filter(Boolean).join(" "),
     phone: "Telefon",
     call: "Qo‘ng‘iroq qilish",
     days: ["Ya", "Du", "Se", "Ch", "Pa", "Ju", "Sh"],

@@ -1,136 +1,197 @@
 "use client";
 
-import { ProductShelf, type Product as ShelfProduct, type ShelfLabels } from "@/components/ui/skincare-product-shelf";
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useCart } from "./cart";
-import { NOTE, getDetails } from "@/data/details";
-import { products } from "@/data/products";
+import { Heart } from "./heart";
+import { getDetails } from "@/data/details";
+import { PANS, panOf } from "@/data/pans";
+import { CATEGORIES, products, type Category } from "@/data/products";
+import { productHref, useExtraProducts } from "@/lib/extra-products";
 import { getDict, type Locale } from "@/lib/i18n";
-import { formatPrice } from "@/lib/site";
+import { priceLabel } from "@/lib/price";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-
-/**
- * Как выглядит упаковка каждого товара на полке: форма, цвета корпуса, крышки и печати.
- * Подобраны по фото из канала. Товары — настоящие, цены и описания — из каталога.
- */
-const LOOK: { slug: string; kind: ShelfProduct["kind"]; short: string; sub?: string; color: string; cap: string; label?: string; ink: string; glass?: boolean; liquid?: string }[] = [
-  // полка 1 — лицо и губы
-  { slug: "dior-hydra-life-fresh-sorbet-creme", kind: "jar", short: "Hydra Life", sub: "Sorbet Creme", color: "#f6eef0", cap: "#f2dde3", ink: "#5a3d45" },
-  { slug: "charlotte-tilbury-loose-setting-powder", kind: "jar", short: "Setting Powder", sub: "Loose", color: "#efd7cc", cap: "#c8937e", ink: "#6b3f33" },
-  { slug: "dior-glow-stick-012-rosewood", kind: "stick", short: "Rosy Glow", sub: "012", color: "#c9737f", cap: "#e8c3c8", ink: "#ffffff" },
-  { slug: "bobbi-brown-extra-plump-lip-serum", kind: "lip", short: "Extra Plump", sub: "Lip Serum", color: "#f0a2b4", cap: "#f4f1ee", ink: "#7a2f42" },
-  // полка 2 — волосы
-  { slug: "kerastase-genesis-anti-chute-serum", kind: "dropper", short: "Genesis", sub: "Sérum Anti-Chute", color: "#f2e4e6", cap: "#d8253f", label: "#ffffff", ink: "#c8102e", glass: true, liquid: "#f6d2d8" },
-  { slug: "kerastase-genesis-defense-thermique", kind: "pump", short: "Genesis", sub: "Défense Thermique", color: "#f3cfd5", cap: "#f7f4f2", ink: "#b0162e" },
-  { slug: "color-wow-dream-coat-extra-strength", kind: "mist", short: "Dream Coat", sub: "Extra Strength", color: "#2a2a2d", cap: "#151515", ink: "#e8e2d8" },
-  { slug: "keune-rush-hour", kind: "mist", short: "Rush Hour", sub: "2-in-1 Spray", color: "#f3f3f1", cap: "#dcdcd8", ink: "#1d1d1d" },
-  // полка 3 — тело и ароматы
-  { slug: "keune-derma-activate-thickening-spray", kind: "bottle", short: "Derma Activate", sub: "Thickening Spray", color: "#f5f5f3", cap: "#e8e8e4", label: "#ffffff", ink: "#2b2b2b" },
-  { slug: "bath-body-works-shimmer-body-butter", kind: "jar", short: "Shimmer", sub: "Body Butter", color: "#f1e5d8", cap: "#d9b98f", ink: "#6a4b33" },
-];
+const AUTO_MS = 4200;
+const ORDER = Object.keys(PANS);
 
 const T = {
-  ru: {
-    rows: ["Лицо и губы", "Волосы", "Тело и ароматы"],
-    labels: {
-      shelf: "Витрина",
-      size: "Объём",
-      add: "В корзину",
-      added: "Добавлено в корзину",
-      details: "Что даёт",
-      ingredients: "Ноты аромата",
-      howTo: "Как использовать",
-      drag: "Потяните, чтобы повернуть",
-      delivery: ["Доставка:", "по Ташкенту — уточним в Telegram"],
-      pickup: ["Самовывоз:", "Ц5 и Ц1, сегодня"],
-      more: "Подробнее о товаре",
-      ratings: (n: number) => `${n} отзывов`,
-      bag: (n: number) => `Корзина, ${n}`,
-      less: "Меньше",
-      moreQty: "Больше",
-    } satisfies ShelfLabels,
-    notes: ["Верх", "Сердце", "База"],
-  },
-  uz: {
-    rows: ["Yuz va lablar", "Sochlar", "Tana va atirlar"],
-    labels: {
-      shelf: "Vitrina",
-      size: "Hajm",
-      add: "Savatga",
-      added: "Savatga qo‘shildi",
-      details: "Nima beradi",
-      ingredients: "Atir notalari",
-      howTo: "Qanday qo‘llash",
-      drag: "Aylantirish uchun torting",
-      delivery: ["Yetkazib berish:", "Toshkent bo‘ylab — Telegramda aniqlaymiz"],
-      pickup: ["Olib ketish:", "Ts5 va Ts1, bugun"],
-      more: "Mahsulot haqida batafsil",
-      ratings: (n: number) => `${n} ta sharh`,
-      bag: (n: number) => `Savat, ${n}`,
-      less: "Kamroq",
-      moreQty: "Ko‘proq",
-    } satisfies ShelfLabels,
-    notes: ["Yuqori", "Yurak", "Asos"],
-  },
+  ru: { palette: "Палетка товаров", mirror: "Выбранный товар", more: "Подробнее", all: "Вся палетка" },
+  uz: { palette: "Mahsulotlar palitrasi", mirror: "Tanlangan mahsulot", more: "Batafsil", all: "Butun palitra" },
 } as const;
 
-/** «Витрина»: полки с упаковками настоящих товаров магазина, «В корзину» — в корзину сайта */
+/** Светлый ли цвет таблетки — от этого зависит, тёмным или светлым выдавлено название */
+function isLight(hex: string) {
+  const n = parseInt(hex.slice(1), 16);
+  return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 140;
+}
+
+/**
+ * Витрина-палетка: раскрытая пудреница. В корпусе — таблетки, по одной на товар (цвет с его фото),
+ * в зеркале — выбранный товар на мазке этого цвета. Пока палетку не трогали, товары сменяются сами.
+ * Стили — «Витрина-палетка» в globals.css.
+ */
 export function Vitrina({ lang }: { lang: Locale }) {
   const t = getDict(lang);
   const L = T[lang];
-  const { add } = useCart();
-  const i = lang === "ru" ? 0 : 1;
+  const { add, setOpen } = useCart();
+  const extra = useExtraProducts();
+  const list = useMemo(() => {
+    const at = (slug: string) => (ORDER.indexOf(slug) + 1 || 999);
+    return [...[...products].sort((a, b) => at(a.slug) - at(b.slug)), ...extra].filter((p) => p.images[0]);
+  }, [extra]);
 
-  const items: ShelfProduct[] = LOOK.flatMap((look) => {
-    const p = products.find((x) => x.slug === look.slug);
-    if (!p) return [];
-    const d = getDetails(p.slug);
-    const scent = d?.kind === "scent" ? d : null;
-    const care = d?.kind === "care" ? d : null;
-    const sizes = p.variants?.map((v) => v.label) ?? [""];
-    return [
-      {
-        id: p.slug,
-        kind: look.kind,
-        name: p.name,
-        brand: p.brand,
-        short: look.short,
-        sub: look.sub,
-        category: t.categories[p.category],
-        color: look.color,
-        cap: look.cap,
-        label: look.label ?? look.color,
-        ink: look.ink,
-        glass: look.glass,
-        liquid: look.liquid,
-        price: p.price,
-        compareAt: p.oldPrice,
-        sizes,
-        sizePrices: p.variants?.map((v) => v.price),
-        tagline: care ? care.forWhom[lang] : scent ? `${scent.family[lang]} · ${scent.wear[lang]}` : "",
-        description: p.description[lang],
-        benefits: care ? [...care.points[lang]] : [],
-        ingredients: scent
-          ? (["top", "heart", "base"] as const).map((tier, k) => `${L.notes[k]}: ${scent[tier].map((n) => NOTE[n][i]).join(", ")}`).join(" · ")
-          : "",
-        howTo: care ? care.howTo[lang] : scent ? scent.wear[lang] : "",
-        href: `${BASE}/${lang}/p/${p.slug}`,
-      },
-    ];
-  });
+  const [slug, setSlug] = useState("dior-glow-stick-012-rosewood");
+  const [cat, setCat] = useState<Category | null>(null);
+  const [added, setAdded] = useState("");
+  const [touched, setTouched] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+
+  // сама листает, пока видна и пока не выбрали товар руками
+  useEffect(() => {
+    if (touched || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let visible = false;
+    const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
+    if (root.current) io.observe(root.current);
+    const id = setInterval(() => {
+      if (!visible || document.hidden) return;
+      // через 5 таблеток — чтобы оттенки соседних товаров отличались
+      setSlug((s) => list[(list.findIndex((p) => p.slug === s) + 5) % list.length].slug);
+    }, AUTO_MS);
+    return () => {
+      clearInterval(id);
+      io.disconnect();
+    };
+  }, [list, touched]);
+
+  const p = list.find((x) => x.slug === slug) ?? list[0];
+  if (!p) return null;
+  const pan = panOf(p);
+  const d = getDetails(p.slug);
+  const points = d?.kind === "care" ? d.points[lang].slice(0, 3) : [];
+  const quick = p.variants?.[0]?.label;
+  const href = productHref(lang, p);
+  const cats = CATEGORIES.filter((c) => list.some((x) => x.category === c));
+
+  const choose = (s: string) => {
+    setTouched(true);
+    setSlug(s);
+  };
 
   return (
-    <ProductShelf
-      products={items}
-      chrome={false}
-      labels={L.labels}
-      rowLabels={[...L.rows]}
-      formatPrice={(n) => formatPrice(n, t.currency)}
-      onAdd={(p, size, qty) => {
-        const variant = size || undefined;
-        for (let k = 0; k < qty; k++) add(p.id, variant);
-      }}
-      className="font-product"
-    />
+    <div className="shell pt-8" ref={root} onPointerDown={() => setTouched(true)} onFocus={() => setTouched(true)}>
+      <div className="vp-case" style={{ ["--c" as string]: pan.color }}>
+        {/* ——— крышка с зеркалом ——— */}
+        <section aria-label={L.mirror} className="vp-lid">
+          <div className="vp-mirror">
+            <span aria-hidden className="vp-tint" />
+            <span
+              key={`s-${p.slug}`}
+              aria-hidden
+              className="vp-smear"
+              style={{ maskImage: `url(${BASE}/brand/swatches/pink.webp)`, WebkitMaskImage: `url(${BASE}/brand/swatches/pink.webp)` }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- фактура мазка поверх цвета товара */}
+              <img src={`${BASE}/brand/swatches/pink.webp`} alt="" />
+            </span>
+            <span key={`g-${p.slug}`} aria-hidden className="vp-gleam" />
+            <div className="vp-view">
+              <Link key={`i-${p.slug}`} href={href} className="vp-photo" tabIndex={-1} aria-hidden>
+                <Image src={p.images[0]} alt="" fill sizes="(min-width: 1024px) 18rem, 34vw" className="object-cover" />
+              </Link>
+              <div key={`t-${p.slug}`} className="vp-text" aria-live={touched ? "polite" : "off"}>
+                <p className="text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-cocoa">{p.brand}</p>
+                <h2 className="mt-1 text-[1.05rem] font-semibold leading-tight tracking-[-0.015em] text-balance lg:text-[1.55rem]">
+                  <Link href={href} className="hover:text-rose-deep">
+                    {p.name}
+                  </Link>
+                </h2>
+                {points.length ? (
+                  <ul className="mt-4 hidden space-y-1.5 text-[0.9rem] leading-snug text-ink/85 lg:block">
+                    {points.map((x) => (
+                      <li key={x} className="flex gap-2.5">
+                        <span aria-hidden className="mt-[0.45em] size-1.5 shrink-0 rounded-full" style={{ background: pan.color }} />
+                        {x}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                <p className="mt-1.5 font-display text-[1.05rem] font-medium text-rose-deep lg:mt-4 lg:text-[1.5rem]">{priceLabel(p, lang)}</p>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2 lg:mt-4">
+                  {p.usd ? null : (
+                    <button
+                      type="button"
+                      className={`btn btn-primary min-h-10 px-4 text-sm lg:min-h-12 lg:px-6 ${added === p.slug ? "bg-rose" : ""}`}
+                      onClick={() => {
+                        if (added === p.slug) return setOpen(true);
+                        add(p.slug, quick);
+                        setAdded(p.slug);
+                      }}
+                    >
+                      {added === p.slug ? t.product.added : t.product.add}
+                    </button>
+                  )}
+                  <Link href={href} className="btn btn-ghost hidden min-h-10 px-4 text-sm sm:inline-flex lg:min-h-12 lg:px-5">
+                    {L.more}
+                  </Link>
+                  <Heart slug={p.slug} name={p.name} lang={lang} />
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <span aria-hidden className="vp-hinge">
+          <i />
+          <i />
+        </span>
+
+        {/* ——— таблетки ——— */}
+        <section aria-label={L.palette} className="vp-base">
+          <div className="mb-3 flex gap-1.5 overflow-x-auto [scrollbar-width:none] lg:flex-wrap">
+            {[null, ...cats].map((c) => (
+              <button
+                key={c ?? "all"}
+                type="button"
+                aria-pressed={cat === c}
+                onClick={() => {
+                  setCat(c);
+                  const first = c && list.find((x) => x.category === c);
+                  if (first && p.category !== c) choose(first.slug);
+                }}
+                className={`shrink-0 rounded-full border px-3 py-1.5 text-[0.8rem] transition-colors ${
+                  cat === c ? "border-gold bg-gold text-ink" : "border-paper/20 text-paper/80 hover:border-gold hover:text-paper"
+                }`}
+              >
+                {c ? t.categories[c] : L.all}
+              </button>
+            ))}
+          </div>
+          <ul className="vp-pans">
+            {list.map((x, i) => {
+              const s = panOf(x);
+              return (
+                <li key={x.slug} className={cat && x.category !== cat ? "vp-dim" : ""} style={{ ["--i" as string]: i }}>
+                  <button
+                    type="button"
+                    onClick={() => choose(x.slug)}
+                    aria-pressed={x.slug === p.slug}
+                    aria-label={`${x.brand} ${x.name}`}
+                    title={`${x.brand} ${x.name}`}
+                    data-finish={s.finish}
+                    data-light={isLight(s.color) ? "" : undefined}
+                    className="vp-pan"
+                    style={{ ["--p" as string]: s.color }}
+                  >
+                    <span>{x.brand}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </div>
+    </div>
   );
 }

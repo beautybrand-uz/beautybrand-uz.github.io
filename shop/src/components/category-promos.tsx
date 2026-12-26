@@ -104,13 +104,18 @@ export function CategoryPromos({ lang }: { lang: Locale }) {
             href={`/${lang}/p/${sale.slug}`}
             className="card-3d group relative flex h-full flex-col items-start justify-between gap-2 overflow-hidden rounded-2xl bg-rose p-4 text-white sm:p-5"
           >
+            {sale.images[0] ? (
+              <span className="absolute inset-y-3 right-3 hidden aspect-square overflow-hidden rounded-xl bg-white sm:block">
+                <Image src={sale.images[0]} alt="" fill sizes="16rem" className="object-cover transition-transform duration-700 group-hover:scale-[1.05]" />
+              </span>
+            ) : null}
             <span>
               <span className="block text-sm font-semibold text-white/80">{t.promo.sale}</span>
               <span className="block font-display text-5xl font-semibold leading-none tracking-[-0.04em] sm:text-6xl">
                 −{Math.round((1 - sale.price / sale.oldPrice) * 100)}%
               </span>
             </span>
-            <span className="min-w-0">
+            <span className="min-w-0 sm:max-w-[45%]">
               <span className="block text-sm text-white/80">{sale.brand}</span>
               <span className="block font-medium leading-snug">{sale.name}</span>
               <span className="mt-1 block text-sm font-semibold">{formatPrice(sale.price, t.currency)}</span>

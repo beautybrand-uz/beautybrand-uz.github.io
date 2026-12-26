@@ -21,7 +21,7 @@ export function CategorySwatches({ lang, labels }: { lang: Locale; labels: Recor
           <li key={c}>
             <Link
               href={`/${lang}/${href ?? `c/${c}`}`}
-              className="cat-swatch group relative isolate flex h-[4.5rem] items-center justify-center px-4 text-center font-display text-xl font-medium text-ink sm:h-24 sm:text-2xl"
+              className={`cat-swatch group relative isolate flex h-[4.5rem] items-center justify-center px-4 text-center font-display text-xl font-medium sm:h-24 sm:text-2xl ${swatch === "lipstick-berry" ? "text-paper" : "text-ink"}`}
               style={{ ["--d" as string]: `${i * 140}ms` }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- декоративный мазок с прозрачностью */}

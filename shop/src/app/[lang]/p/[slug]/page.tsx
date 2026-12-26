@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BuyBox, Gallery, LiveText } from "@/components/product-client";
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { RecentlyViewed, SimilarProducts } from "@/components/product-rail";
+import { BuyBox, Gallery, LiveText, ProductActions } from "@/components/product-client";
 import { ProductDetails } from "@/components/product-details";
 import { SalesNote } from "@/components/sales-note";
 import { ProductReviews } from "@/components/reviews";
@@ -50,22 +52,26 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/p/[slug
 
   return (
     <div className="shell pt-5">
-      <Link
-        href={`/${lang}/c/${p.category}`}
-        className="inline-flex items-center gap-1.5 py-2 text-sm text-cocoa hover:text-ink"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
-          <path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-        {`${t.product.back}: ${t.categories[p.category]}`}
-      </Link>
+      <Breadcrumbs
+        items={[
+          { href: `/${lang}`, label: lang === "ru" ? "Главная" : "Bosh sahifa" },
+          { href: `/${lang}/catalog`, label: t.nav.catalog },
+          { href: `/${lang}/c/${p.category}`, label: t.categories[p.category] },
+          { label: `${p.brand} ${p.name}` },
+        ]}
+      />
 
-      <div className="mt-3 grid gap-6 font-product md:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] md:gap-8 xl:grid-cols-[minmax(0,21rem)_minmax(0,1fr)_minmax(0,24rem)] xl:gap-10">
-        <div className="mx-auto w-full max-w-[21rem] md:mx-0">
+      <div className="mt-4 grid gap-6 font-product md:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] md:gap-8 xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)_minmax(0,24rem)] xl:gap-10">
+        <div className="mx-auto w-full max-w-[27rem] md:mx-0">
           <Gallery images={p.images} video={p.video} alt={`${p.brand} ${p.name}`} slug={p.slug} />
         </div>
         <div className="min-w-0 md:pt-1">
-          <p className="text-[0.78rem] font-semibold uppercase tracking-[0.12em] text-cocoa">{p.brand}</p>
+          <div className="flex items-center justify-between gap-3">
+            <Link href={`/${lang}/catalog?brand=${encodeURIComponent(p.brand)}`} className="text-[0.78rem] font-semibold uppercase tracking-[0.12em] text-cocoa hover:text-rose-deep">
+              {p.brand}
+            </Link>
+            <ProductActions slug={p.slug} name={`${p.brand} ${p.name}`} lang={lang} />
+          </div>
           <h1 className="mt-1.5 text-[1.65rem] font-semibold leading-[1.08] tracking-[-0.03em] text-balance sm:text-[2rem]">
             <LiveText slug={p.slug} field="name" lang={lang} fallback={p.name} />
           </h1>
@@ -91,7 +97,9 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/p/[slug
           <ProductDetails slug={p.slug} lang={lang} />
         </div>
       </div>
+      <SimilarProducts slug={p.slug} lang={lang} />
       <ProductReviews slug={p.slug} productName={`${p.brand} ${p.name}`} lang={lang} />
+      <RecentlyViewed lang={lang} except={p.slug} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
     </div>
   );

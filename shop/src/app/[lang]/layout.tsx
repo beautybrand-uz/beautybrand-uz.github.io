@@ -5,6 +5,8 @@ import "../globals.css";
 import { CartProvider } from "@/components/cart";
 import { CartDrawer } from "@/components/cart-drawer";
 import { Footer, Header } from "@/components/chrome";
+import { MobileTabbar } from "@/components/mobile-tabbar";
+import { SearchDialog } from "@/components/search";
 import { LOCALES, getDict, isLocale } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
 
@@ -45,6 +47,8 @@ export default async function LangLayout({ children, params }: LayoutProps<"/[la
             <main className="flex-1">{children}</main>
             <Footer lang={lang} />
           </div>
+          <MobileTabbar lang={lang} />
+          <SearchDialog lang={lang} />
           <CartDrawer lang={lang} />
         </CartProvider>
       </body>

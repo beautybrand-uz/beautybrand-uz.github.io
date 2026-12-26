@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { CartButton, LangSwitch } from "./header-client";
+import { CartButton, FavoritesLink, LangSwitch } from "./header-client";
 import { MobileMenu } from "./mobile-menu";
 import { NavLinks } from "./nav-links";
-import { CATEGORIES, products } from "@/data/products";
+import { SearchButton } from "./search";
+import { BRANDS, CATEGORIES, products } from "@/data/products";
 import { SocialLinks } from "./social";
 import { getDict, type Locale } from "@/lib/i18n";
-import { HOURS, PHONE, STORES, TELEGRAM, telegramLink } from "@/lib/site";
+import { PHONE, STORES, TELEGRAM, telegramLink } from "@/lib/site";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
@@ -26,14 +27,18 @@ const PALETTE = ["#a87268", "#c9a468", "#8f5d41", "#c9828f", "#7a4560", "#d6a48a
 export function Header({ lang }: { lang: Locale }) {
   const t = getDict(lang);
   const navItems = [
-    { href: `/${lang}/catalog`, label: t.nav.catalog, swatch: "gold" as const, match: "/catalog" },
+    { href: `/${lang}/catalog`, label: t.nav.catalog, swatch: "gold" as const, match: "/catalog", menu: true },
     { href: `/${lang}/vitrina`, label: t.nav.shelf, swatch: "blush-pink" as const, match: "/vitrina" },
     { href: `/${lang}#stores`, label: t.nav.stores, swatch: "peach" as const },
+    { href: `/${lang}/faq`, label: lang === "ru" ? "Вопросы" : "Savollar", swatch: "rose" as const, match: "/faq", wide: true },
   ];
   const sections = CATEGORIES.filter((c) => products.some((p) => p.category === c)).map((c) => ({
+    id: c,
     href: `/${lang}/c/${c}`,
     label: t.categories[c],
+    count: t.catalog.found(products.filter((p) => p.category === c).length),
   }));
+  const brandLinks = BRANDS.map((b) => ({ href: `/${lang}/catalog?brand=${encodeURIComponent(b)}`, label: b }));
   return (
     <>
       {/* лента сверху — уезжает при прокрутке, шапка остаётся */}
@@ -72,11 +77,11 @@ export function Header({ lang }: { lang: Locale }) {
           />
           <Wordmark lang={lang} />
           <div className="ml-6">
-            <NavLinks
-              items={navItems}
-            />
+            <NavLinks items={navItems} menu={{ sections, brands: brandLinks, labels: { sections: t.nav.sections, brands: t.home.brandsTitle } }} />
           </div>
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+            <SearchButton lang={lang} className="hidden md:grid" />
+            <FavoritesLink lang={lang} className="hidden md:grid" />
             <div className="hidden sm:block">
               <LangSwitch lang={lang} />
             </div>
@@ -90,8 +95,8 @@ export function Header({ lang }: { lang: Locale }) {
                 <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
                 <circle cx="12" cy="15.5" r="1.4" fill="currentColor" />
               </svg>
-              <span className="hidden xl:inline">{t.nav.admin}</span>
-              <span className="sr-only xl:hidden">{t.nav.admin}</span>
+              <span className="hidden 2xl:inline">{t.nav.admin}</span>
+              <span className="sr-only 2xl:hidden">{t.nav.admin}</span>
             </a>
             <CartButton label={t.nav.cart} />
           </div>
@@ -110,14 +115,32 @@ export function Header({ lang }: { lang: Locale }) {
 export function Footer({ lang }: { lang: Locale }) {
   const t = getDict(lang);
   return (
-    <footer className="relative isolate mt-24 overflow-hidden bg-ink text-paper">
-      <div className="shell grid gap-10 py-14 md:grid-cols-[1.2fr_1fr_1fr]">
+    <footer className="relative isolate mt-24 overflow-hidden bg-ink pb-[calc(4rem+env(safe-area-inset-bottom))] text-paper md:pb-0">
+      <div className="shell grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.3fr_0.8fr_1.2fr_0.9fr]">
         <div>
           <p className="font-script text-4xl leading-none">Beautybrand</p>
           <p className="mt-3 max-w-xs text-sm text-paper/70">{t.footer.original}</p>
           <div className="mt-5">
             <SocialLinks tone="dark" />
           </div>
+        </div>
+        <div>
+          <p className="text-sm font-semibold">{lang === "ru" ? "Покупателям" : "Xaridorlarga"}</p>
+          <ul className="mt-3 space-y-2 text-sm text-paper/70">
+            {[
+              [`/${lang}/catalog`, t.nav.catalog],
+              [`/${lang}/vitrina`, t.nav.shelf],
+              [`/${lang}#brands`, t.catalog.allBrands],
+              [`/${lang}/favorites`, lang === "ru" ? "Избранное" : "Sevimlilar"],
+              [`/${lang}/faq`, lang === "ru" ? "Вопросы и ответы" : "Savol-javob"],
+            ].map(([href, label]) => (
+              <li key={href}>
+                <Link href={href} className="hover:text-paper">
+                  {label}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
         <div>
           <p className="text-sm font-semibold">{t.stores.title}</p>
@@ -132,12 +155,9 @@ export function Footer({ lang }: { lang: Locale }) {
           </ul>
           <p className="mt-6 text-sm font-semibold">{t.contact.hours}</p>
           <ul className="mt-3 space-y-1 text-sm text-paper/70">
-            {HOURS.map((h) => (
-              <li key={h.open + h.days.join()}>
-                {h.days.length > 1
-                  ? `${t.contact.days[h.days[0]]}–${t.contact.days[h.days[h.days.length - 1]]}`
-                  : t.contact.days[h.days[0]]}
-                : {t.contact.daily(h.open, h.close)}
+            {STORES.map((s) => (
+              <li key={s.id}>
+                {s.name[lang]}: {t.contact.everyDay} {t.contact.daily(...s.hours)}
               </li>
             ))}
           </ul>

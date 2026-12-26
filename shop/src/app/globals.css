@@ -631,3 +631,323 @@ body {
 .reel-list { scrollbar-width: thin; scrollbar-color: rgba(201, 164, 104, 0.55) transparent; }
 .reel-list::-webkit-scrollbar { width: 4px; }
 .reel-list::-webkit-scrollbar-thumb { background: rgba(201, 164, 104, 0.55); border-radius: 4px; }
+
+/* ——— Витрина-палетка: лакированный корпус, зеркало в крышке, таблетки прессованных теней ——— */
+.vp-case {
+  --c: #c14f60;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  perspective: 2200px;
+}
+.vp-lid,
+.vp-base {
+  position: relative;
+  padding: 0.7rem;
+  background:
+    linear-gradient(140deg, rgba(255, 236, 205, 0.2), transparent 32%),
+    linear-gradient(200deg, #4a3029, #2a1a15 55%, #1d110d);
+  box-shadow:
+    inset 0 0 0 1px rgba(207, 174, 120, 0.55),
+    inset 0 2px 1px rgba(255, 236, 205, 0.35),
+    0 40px 60px -40px rgba(42, 26, 21, 0.75);
+}
+.vp-lid {
+  z-index: 2;
+  position: sticky;
+  top: calc(4.25rem + 3px);
+  border-radius: 1.5rem 1.5rem 0.4rem 0.4rem;
+  transform-origin: 50% 100%;
+  animation: vp-open-y 1100ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.vp-base {
+  padding: 1rem;
+  border-radius: 0.4rem 0.4rem 1.75rem 1.75rem;
+}
+@keyframes vp-open-y { from { transform: rotateX(88deg); } to { transform: none; } }
+@keyframes vp-open-x { from { transform: rotateY(-88deg); } to { transform: none; } }
+
+.vp-mirror {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 1rem 1rem 0.3rem 0.3rem;
+  background: linear-gradient(125deg, #fdfcfa 0%, #ece6df 34%, #fbf9f6 52%, #e6ded5 78%, #f6f2ec 100%);
+  box-shadow: inset 0 0 0 1px rgba(207, 174, 120, 0.8), inset 0 6px 24px -8px rgba(42, 26, 21, 0.35);
+}
+/* отсвет выбранного оттенка на зеркале */
+.vp-tint {
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+  background: radial-gradient(75% 85% at 22% 60%, var(--c), transparent 72%);
+  opacity: 0.3;
+  transition: background 500ms;
+}
+.vp-smear {
+  position: absolute;
+  z-index: -2;
+  left: -8%;
+  top: 3%;
+  width: 58%;
+  height: 94%;
+  background: var(--c);
+  mask-size: 100% 100%;
+  -webkit-mask-size: 100% 100%;
+  rotate: -9deg;
+  animation: paint-in 850ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+.vp-smear img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  filter: grayscale(1) contrast(1.5) brightness(1.15);
+  mix-blend-mode: soft-light;
+}
+/* блик, который пробегает по зеркалу при смене товара */
+.vp-gleam {
+  position: absolute;
+  inset: -20% -40%;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 44%, rgba(255, 255, 255, 0.75) 50%, transparent 56%);
+  animation: vp-gleam 1100ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+@keyframes vp-gleam { from { transform: translateX(-60%); } to { transform: translateX(60%); } }
+
+.vp-view {
+  display: grid;
+  grid-template-columns: 34% minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  min-height: 12.5rem;
+  padding: 0.9rem;
+}
+.vp-photo {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 0.9rem;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85), 0 24px 36px -20px rgba(42, 26, 21, 0.6);
+  animation: vp-photo 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes vp-photo { from { opacity: 0; transform: translateY(14px) rotate(-3deg) scale(0.95); } to { opacity: 1; transform: none; } }
+.vp-text { animation: rise 600ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both; }
+
+.vp-hinge { display: none; }
+
+.vp-pans {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+.vp-pans li {
+  transition: opacity 300ms, filter 300ms;
+  animation: rise 500ms cubic-bezier(0.22, 1, 0.36, 1) calc(300ms + var(--i) * 18ms) both;
+}
+.vp-pans .vp-dim { animation: none; opacity: 0.22; filter: saturate(0.4); }
+.vp-pan {
+  --ink-press: rgba(255, 255, 255, 0.72);
+  --ink-edge: rgba(0, 0, 0, 0.35);
+  position: relative;
+  display: grid;
+  width: 100%;
+  aspect-ratio: 1;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 0.7rem;
+  background-color: var(--p);
+  /* края лунки, вмятина прессованной пудры и свет сверху слева */
+  box-shadow:
+    0 0 0 1.5px #0f0806,
+    0 0 0 2.5px rgba(207, 174, 120, 0.5),
+    inset 0 3px 6px rgba(0, 0, 0, 0.4),
+    inset 0 -2px 3px rgba(255, 255, 255, 0.35);
+  transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 250ms;
+}
+.vp-pan[data-light] { --ink-press: rgba(42, 26, 21, 0.62); --ink-edge: rgba(255, 255, 255, 0.6); }
+.vp-pan::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.32;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.vp-pan[data-finish="shimmer"]::before { opacity: 0.85; mix-blend-mode: overlay; }
+.vp-pan::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 90% at 25% 12%, rgba(255, 255, 255, 0.32), transparent 55%);
+}
+.vp-pan[data-finish="metal"]::after {
+  background: linear-gradient(125deg, rgba(255, 255, 255, 0.12) 12%, rgba(255, 255, 255, 0.55) 34%, rgba(255, 255, 255, 0.05) 52%, rgba(0, 0, 0, 0.16) 78%, rgba(255, 255, 255, 0.22));
+}
+.vp-pan > span {
+  position: relative;
+  z-index: 1;
+  padding: 0 0.2rem;
+  color: var(--ink-press);
+  font-size: 0.58rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 var(--ink-edge);
+  overflow-wrap: anywhere;
+}
+.vp-pan[aria-pressed="true"] {
+  transform: scale(1.06);
+  z-index: 1;
+  box-shadow:
+    0 0 0 1.5px #0f0806,
+    0 0 0 4px #e8cf98,
+    0 14px 22px -8px rgba(0, 0, 0, 0.7),
+    inset 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+@media (hover: hover) {
+  .vp-pan:hover { transform: scale(1.06); }
+}
+
+/* компьютер: пудреница раскрыта как книга — зеркало слева, таблетки справа */
+@media (min-width: 1024px) {
+  .vp-case { grid-template-columns: minmax(0, 1.08fr) 1.1rem minmax(0, 1fr); }
+  .vp-lid {
+    position: relative;
+    top: auto;
+    border-radius: 2rem 0.5rem 0.5rem 2rem;
+    padding: 1rem;
+    transform-origin: 100% 50%;
+    animation-name: vp-open-x;
+  }
+  .vp-base { border-radius: 0.5rem 2rem 2rem 0.5rem; padding: 1.4rem; }
+  .vp-mirror { border-radius: 1.35rem 0.4rem 0.4rem 1.35rem; }
+  .vp-view { height: 100%; grid-template-columns: 44% minmax(0, 1fr); gap: 2rem; padding: 2rem; }
+  .vp-pans { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.8rem; }
+  .vp-hinge { display: flex; flex-direction: column; justify-content: space-between; padding: 3.5rem 0; }
+  .vp-hinge i {
+    height: 5rem;
+    margin: 0 -0.25rem;
+    border-radius: 0.4rem;
+    background: linear-gradient(90deg, #8a6427, #f3dfb2 40%, #b8873f 70%, #6f4f1e);
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* Сердце «в избранное» */
+@keyframes heart-pop { 0% { transform: scale(0.5); } 60% { transform: scale(1.25); } 100% { transform: none; } }
+.heart-pop { display: grid; animation: heart-pop 380ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* Бренды: сетка из тонких линий, при наведении ячейка прокрашивается мазком */
+.brand-cell .brand-paint {
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (hover: hover) {
+  .brand-cell:hover .brand-paint { clip-path: inset(0); }
+}
+.brand-cell:focus-visible .brand-paint { clip-path: inset(0); }
+@media (prefers-reduced-motion: reduce) {
+  .vp-lid, .vp-pans li, .vp-smear, .vp-photo, .vp-text, .heart-pop { animation: none; }
+  .vp-gleam { display: none; }
+}
+
+/* Круглая кнопка-иконка: поиск, избранное, «поделиться» */
+@layer components {
+.icon-btn {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--ink);
+  transition: border-color 160ms, color 160ms;
+}
+.icon-btn:hover { border-color: var(--ink); color: var(--rose-deep); }
+
+/* Фильтры каталога: список-таблетка */
+.pill-select {
+  height: 2.75rem;
+  max-width: 13rem;
+  appearance: none;
+  padding: 0 2.2rem 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%236e5045' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 0.9rem center;
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+}
+.pill-select:hover { border-color: var(--cocoa); }
+.pill-select[data-on] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 600; }
+}
+
+/* Окно поиска: выезжает сверху */
+.search-sheet::backdrop { background: rgba(42, 26, 21, 0.45); }
+.search-sheet[open] { animation: search-in 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+.search-sheet[open]::backdrop { animation: fade-in 300ms ease; }
+.search-input:focus-visible { outline: none; } /* фокус виден по черте под полем */
+@keyframes search-in { from { transform: translateY(-2.5rem); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Меню «Каталог» на компьютере */
+.catalog-menu {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 200ms, transform 300ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 200ms;
+}
+.catalog-menu[data-open] { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
+
+/* Нижняя полоса с ценой на странице товара (телефон) */
+.buy-bar { transform: translateY(110%); transition: transform 380ms cubic-bezier(0.32, 0.72, 0, 1); }
+.buy-bar[data-on] { transform: none; }
+
+/* Тёмный лаковый футляр: подбор и блок помощи */
+.finder-case {
+  position: relative; /* выше декоративных мазков соседних блоков */
+  background:
+    linear-gradient(140deg, rgba(255, 236, 205, 0.16), transparent 30%),
+    linear-gradient(200deg, #4a3029, #2a1a15 60%, #21130f);
+  box-shadow: inset 0 0 0 1px rgba(207, 174, 120, 0.45), 0 30px 50px -35px rgba(42, 26, 21, 0.75);
+}
+/* Круглая таблетка с выдавленным значком */
+.godet {
+  display: grid;
+  width: min(100%, 4.75rem);
+  aspect-ratio: 1;
+  margin-inline: auto;
+  place-items: center;
+  border-radius: 50%;
+  color: rgba(255, 255, 255, 0.85);
+  background: radial-gradient(110% 90% at 28% 16%, rgba(255, 255, 255, 0.4), transparent 55%), var(--p);
+  box-shadow:
+    0 0 0 2px #120a07,
+    0 0 0 3px rgba(207, 174, 120, 0.55),
+    inset 0 3px 7px rgba(0, 0, 0, 0.4),
+    inset 0 -2px 3px rgba(255, 255, 255, 0.3);
+  transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 250ms;
+}
+.godet[data-light] { color: rgba(42, 26, 21, 0.7); }
+.peer:checked + .godet {
+  transform: scale(1.06);
+  box-shadow: 0 0 0 2px #120a07, 0 0 0 5px #e8cf98, inset 0 2px 5px rgba(0, 0, 0, 0.35);
+}
+.peer:focus-visible + .godet { outline: 2px solid var(--gold); outline-offset: 7px; }
+@media (hover: hover) { label:hover > .godet { transform: scale(1.06); } }
+
+/* Ответ на вопрос раскрывается плавно (где браузер умеет) */
+@supports (interpolate-size: allow-keywords) {
+  .faq { interpolate-size: allow-keywords; }
+  .faq::details-content { height: 0; overflow: clip; transition: height 350ms cubic-bezier(0.22, 1, 0.36, 1), content-visibility 350ms allow-discrete; }
+  .faq[open]::details-content { height: auto; }
+}
+
+/* Якоря: место под липкую шапку уже учтено, на телефоне снизу — панель вкладок */
+@media (max-width: 767px) { html { scroll-padding-bottom: 5rem; } }

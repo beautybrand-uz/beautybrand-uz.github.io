@@ -4,7 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "./cart";
+import { HeartIcon } from "./heart";
 import { LOCALES, type Locale } from "@/lib/i18n";
+import { useFavorites } from "@/lib/saved";
 
 export function LangSwitch({ lang }: { lang: Locale }) {
   const pathname = usePathname() ?? `/${lang}`;
@@ -28,6 +30,22 @@ export function LangSwitch({ lang }: { lang: Locale }) {
         );
       })}
     </div>
+  );
+}
+
+/** Избранное в шапке: сердце с числом отложенных товаров */
+export function FavoritesLink({ lang, className = "" }: { lang: Locale; className?: string }) {
+  const n = useFavorites().length;
+  const label = lang === "ru" ? "Избранное" : "Sevimlilar";
+  return (
+    <Link href={`/${lang}/favorites`} aria-label={n ? `${label}: ${n}` : label} title={label} className={`icon-btn relative ${className}`}>
+      <HeartIcon filled={n > 0} />
+      {n ? (
+        <span key={n} aria-hidden className="qty-pop absolute -right-1 -top-1 min-w-[1.15rem] place-items-center rounded-full bg-rose px-1 text-[0.66rem] font-bold leading-[1.15rem] text-white">
+          {n}
+        </span>
+      ) : null}
+    </Link>
   );
 }
 

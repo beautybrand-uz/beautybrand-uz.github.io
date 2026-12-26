@@ -1,69 +1,74 @@
 import { Swatch } from "@/components/swatch";
-import fs from "node:fs";
-import path from "node:path";
 import Link from "next/link";
-import { BRANDS } from "@/data/products";
+import { BRANDS, products } from "@/data/products";
 import { getDict, type Locale } from "@/lib/i18n";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
-// Логотипы брендов (SVG с Wikimedia Commons, см. public/brand/logos/SOURCES.md).
-// brand — точное название, как в каталоге: по нему работает фильтр.
-const LOGOS: { brand: string; file: string }[] = [
-  { brand: "Chanel", file: "chanel.svg" },
-  { brand: "Dior", file: "dior.svg" },
-  { brand: "YSL", file: "ysl.svg" },
-  { brand: "Tom Ford", file: "tom-ford.svg" },
-  { brand: "Louis Vuitton", file: "louis-vuitton.svg" },
-  { brand: "Creed", file: "creed.svg" },
-  { brand: "Burberry", file: "burberry.svg" },
-  { brand: "Bvlgari", file: "bvlgari.svg" },
-  { brand: "Guerlain", file: "guerlain.svg" },
-  { brand: "Versace", file: "versace.svg" },
-  { brand: "Armani Beauty", file: "armani.svg" },
-  { brand: "Charlotte Tilbury", file: "charlotte-tilbury.svg" },
-  { brand: "Penhaligon’s", file: "penhaligons.svg" },
-  { brand: "Bath & Body Works", file: "bath-body-works.svg" },
-];
+// Логотипы брендов (SVG с Wikimedia Commons, см. public/brand/logos/SOURCES.md), имена — как в каталоге.
+// У остальных брендов свободного файла логотипа нет — их название набрано шрифтом.
+const LOGOS: Record<string, string> = {
+  Chanel: "chanel.svg",
+  Dior: "dior.svg",
+  YSL: "ysl.svg",
+  "Tom Ford": "tom-ford.svg",
+  "Louis Vuitton": "louis-vuitton.svg",
+  Burberry: "burberry.svg",
+  Bvlgari: "bvlgari.svg",
+  Versace: "versace.svg",
+  "Armani Beauty": "armani.svg",
+  "Charlotte Tilbury": "charlotte-tilbury.svg",
+};
+const PAINTS = ["peach", "blush-pink", "gold", "pink", "bronze", "rose"] as const;
 
-/** Бренды — сетка логотипов; клик открывает каталог с этим брендом */
+/** Все бренды каталога — одна карта из тонких линий; клик открывает каталог с этим брендом */
 export function BrandWall({ lang }: { lang: Locale }) {
   const t = getDict(lang);
-  const logos = LOGOS.filter((l) => BRANDS.includes(l.brand)).map((l) => ({
-    ...l,
-    // есть ли файл логотипа — проверяется при сборке; если нет, показываем название
-    has: fs.existsSync(path.join(process.cwd(), "public", "brand", "logos", l.file)),
-  })).filter((l) => l.has); // только бренды с настоящим логотипом
+  const count = (b: string) => products.filter((p) => p.brand === b).length;
+  // сначала с логотипом, затем остальные; внутри — у кого больше товаров
+  const brands = [...BRANDS].sort((a, b) => Number(!!LOGOS[b]) - Number(!!LOGOS[a]) || count(b) - count(a));
   return (
-    <section className="shell relative isolate pt-20">
+    <section id="brands" className="shell relative isolate pt-20" aria-labelledby="brands-title">
       <Swatch name="gloss-pink" className="-bottom-10 -right-8 h-auto w-24 max-w-none rotate-[20deg] sm:w-32" />
-      <div className="flex items-end justify-between gap-4">
-        <h2 className="relative isolate inline-block font-display text-3xl font-medium sm:text-4xl">
-          <Swatch name="peach" className="-left-[0.35em] top-1/2 h-[1.9em] w-auto max-w-none -translate-y-1/2 opacity-90 rotate-2" />
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <h2 id="brands-title" className="font-display text-3xl font-medium sm:text-4xl">
           {t.home.brandsTitle}
         </h2>
         <Link href={`/${lang}/catalog`} className="shrink-0 text-sm text-cocoa underline underline-offset-4 hover:text-ink">
           {t.home.brandsAll}
         </Link>
       </div>
-      <ul className="mt-6 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-5">
-        {logos.map((l) => (
-          <li key={l.brand}>
-            <Link
-              href={`/${lang}/catalog?brand=${encodeURIComponent(l.brand)}`}
-              className="group grid h-20 place-items-center rounded-xl border border-line bg-white/70 px-4 transition-colors hover:border-ink sm:h-24"
-              aria-label={l.brand}
-            >
+      <div className="compact mt-6 overflow-hidden rounded-[1.75rem]">
+        {/* лишние крайние линии уходят за край панели */}
+        <ul className="-mb-px -mr-px grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+          {brands.map((b, i) => (
+            <li key={b} className="border-b border-r border-[rgba(201,164,104,0.3)]">
+              <Link
+                href={`/${lang}/catalog?brand=${encodeURIComponent(b)}`}
+                className="brand-cell relative isolate flex h-28 flex-col items-center justify-center gap-2.5 px-3 text-center sm:h-32"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- декоративный мазок */}
                 <img
-                  src={`${BASE}/brand/logos/${l.file}`}
-                  alt={l.brand}
+                  src={`${BASE}/brand/swatches/${PAINTS[i % PAINTS.length]}.webp`}
+                  alt=""
+                  aria-hidden
                   loading="lazy"
-                  className="max-h-9 w-auto max-w-[72%] object-contain opacity-80 brightness-0 transition-opacity group-hover:opacity-100 sm:max-h-11"
+                  className="brand-paint pointer-events-none absolute inset-x-[6%] inset-y-[14%] -z-10 h-[72%] w-[88%] object-fill opacity-70"
                 />
-            </Link>
-          </li>
-        ))}
-      </ul>
+                <span className="grid h-9 place-items-center sm:h-10">
+                  {LOGOS[b] ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- SVG-логотип
+                    <img src={`${BASE}/brand/logos/${LOGOS[b]}`} alt={b} loading="lazy" className="h-8 w-[8.5rem] object-contain opacity-85 brightness-0 sm:h-9" />
+                  ) : (
+                    <span className="text-[0.95rem] font-medium uppercase leading-tight tracking-[0.14em] text-ink/85 text-balance">{b}</span>
+                  )}
+                </span>
+                <span className="text-xs text-cocoa">{t.catalog.found(count(b))}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }

@@ -1,45 +1,47 @@
 import { Swatch } from "@/components/swatch";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 import { CategoryPromos } from "@/components/category-promos";
 import { CategorySwatches } from "@/components/home-hero";
 import { HeroDeck } from "@/components/hero-deck";
+import { FaqTeaser } from "@/components/faq";
+import { Finder } from "@/components/finder";
 import { NewArrivals } from "@/components/new-arrivals";
+import { RecentlyViewed } from "@/components/product-rail";
 import { BrandWall, HowToOrder } from "@/components/home-sections";
-import { StoreCompacts, WeekPalette } from "@/components/stores";
+import { StoreCompacts, StoreHours } from "@/components/stores";
 import { SocialLinks } from "@/components/social";
 import { Reveal } from "@/components/reveal";
 import { ReviewsFeed } from "@/components/reviews";
 import { BRANDS } from "@/data/products";
 import { getDict, isLocale } from "@/lib/i18n";
-import { HOURS, PHONE, SITE_URL, STORES, TELEGRAM, telegramLink } from "@/lib/site";
-
-const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+import { PHONE, SITE_URL, STORES, TELEGRAM, telegramLink } from "@/lib/site";
 
 const DAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-// Данные магазина для Google и Яндекса: адрес, телефон, часы работы
+// Данные магазинов для Google и Яндекса: адрес, телефон, часы работы
 const localBusiness = {
   "@context": "https://schema.org",
-  "@type": "Store",
-  name: "BeautyBrand Uz",
-  url: SITE_URL,
-  telephone: PHONE.tel,
-  image: `${SITE_URL}/brand/hero/stilllife.webp`,
-  address: {
-    "@type": "PostalAddress",
-    streetAddress: "Sharaf Rashidov Avenue 60",
-    postalCode: "100017",
-    addressLocality: "Tashkent",
-    addressCountry: "UZ",
-  },
-  openingHoursSpecification: HOURS.map((h) => ({
-    "@type": "OpeningHoursSpecification",
-    dayOfWeek: h.days.map((d) => DAY[d]),
-    opens: h.open,
-    closes: h.close,
+  "@graph": STORES.map((s) => ({
+    "@type": "Store",
+    "@id": `${SITE_URL}/#store-${s.id}`,
+    name: `BeautyBrand Uz, ${s.name.ru}`,
+    url: SITE_URL,
+    telephone: PHONE.tel,
+    image: `${SITE_URL}/brand/hero/stilllife.webp`,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: s.address.ru,
+      addressLocality: "Tashkent",
+      addressCountry: "UZ",
+    },
+    openingHoursSpecification: {
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: DAY,
+      opens: s.hours[0],
+      closes: s.hours[1],
+    },
+    sameAs: [telegramLink(TELEGRAM.channel), "https://www.instagram.com/beautybranduz/", "https://www.tiktok.com/@beautybranduz"],
   })),
-  sameAs: [telegramLink(TELEGRAM.channel), "https://www.instagram.com/beautybranduz/", "https://www.tiktok.com/@beautybranduz"],
 };
 
 export default async function Home({ params }: PageProps<"/[lang]">) {
@@ -64,7 +66,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             {t.hero.stats(BRANDS.length).map(([value, label], i) => (
               <div key={label} className={`min-w-0 ${i ? "border-l border-line pl-4 sm:pl-6" : ""}`}>
                 <dt className="sr-only">{label}</dt>
-                <dd className="font-display text-[1.7rem] font-medium leading-none tracking-[-0.02em] text-rose-deep sm:text-[2.3rem]">
+                <dd className="font-display text-[1.7rem] font-medium leading-none tracking-[-0.02em] whitespace-nowrap text-rose-deep sm:text-[2.3rem] lg:text-[1.7rem] xl:text-[2.3rem]">
                   {value}
                 </dd>
                 <dd className="mt-2 text-[0.8rem] leading-snug text-cocoa sm:text-sm">{label}</dd>
@@ -81,34 +83,21 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       <Reveal>
         <NewArrivals lang={lang} />
       </Reveal>
+      <Finder lang={lang} />
       <BrandWall lang={lang} />
       <ReviewsFeed lang={lang} />
       <Reveal>
         <HowToOrder lang={lang} />
       </Reveal>
+      <FaqTeaser lang={lang} />
+      <RecentlyViewed lang={lang} className="shell pt-6" />
 
-      <section
-        id="stores"
-        className="shell relative isolate grid items-center gap-8 pt-24 md:grid-cols-[0.8fr_1fr] md:gap-14"
-      >
-        {/* 3D-логотип из brand/png: тень и кромка уже в картинке */}
-        <div className="relative mx-auto aspect-square w-full max-w-sm md:max-w-none">
-          <Swatch name="plum" className="-left-[8%] top-[4%] h-[92%] w-auto max-w-none -rotate-[14deg] opacity-85" />
-          <Swatch name="polish-red" className="-bottom-[2%] right-[2%] h-auto w-[22%] max-w-none -rotate-12" />
-          <Image
-            src={`${BASE}/brand/beautybrand-34-3d.webp`}
-            alt=""
-            fill
-            sizes="(min-width: 768px) 40vw, 384px"
-            className="object-contain"
-          />
-        </div>
-        <div>
+      <section id="stores" className="shell pt-24">
         <h2 className="font-display text-2xl font-medium tracking-[-0.01em] sm:text-3xl">{t.stores.title}</h2>
         <p className="mt-2 text-cocoa">{t.stores.lead}</p>
         <div className="mt-6 space-y-3">
-          <StoreCompacts lang={lang} stores={STORES} />
-          <WeekPalette lang={lang} />
+          <StoreCompacts lang={lang} />
+          <StoreHours lang={lang} />
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <a href={`tel:${PHONE.tel}`} className="btn btn-primary">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -123,7 +112,6 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             </a>
             <SocialLinks />
           </div>
-        </div>
         </div>
       </section>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusiness) }} />

@@ -4,116 +4,158 @@ import Image from "next/image";
 import { priceLabel } from "@/lib/price";
 import { Tilt } from "./tilt";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useCart } from "./cart";
-import { BRANDS, CATEGORIES, products, type Category, type ProductWithImages } from "@/data/products";
+import { Heart } from "./heart";
+import { CATEGORIES, products, type Category, type ProductWithImages } from "@/data/products";
 import { getDict, type Locale } from "@/lib/i18n";
 import { formatPrice } from "@/lib/site";
 import { productHref, useExtraProducts } from "@/lib/extra-products";
 import { MIN_ORDERS, hitLabel, orderedText, useSales } from "@/lib/sales";
+import { PRICE_RANGES, inPrice, isPriceKey, priceRangeLabel, type PriceKey } from "@/lib/goals";
+import { useRating } from "@/lib/ratings";
+import { searchProducts } from "@/lib/search";
+
+const F = {
+  ru: { sort: "Порядок", price: "Цена", sorts: { "": "Сначала новинки", cheap: "Дешевле", dear: "Дороже" }, sale: "Со скидкой", query: "Поиск", clear: "Сбросить" },
+  uz: { sort: "Tartib", price: "Narx", sorts: { "": "Avval yangilar", cheap: "Arzonroq", dear: "Qimmatroq" }, sale: "Chegirmada", query: "Qidiruv", clear: "Tozalash" },
+} as const;
+type Sort = "" | "cheap" | "dear";
+type Filters = { cat: Category | "all"; brand: string; price: PriceKey; sort: Sort; sale: boolean; q: string };
+const NONE: Filters = { cat: "all", brand: "", price: "", sort: "", sale: false, q: "" };
+
+function parse(params: URLSearchParams): Filters {
+  const cat = params.get("cat");
+  const price = params.get("price");
+  const sort = params.get("sort");
+  return {
+    cat: CATEGORIES.find((c) => c === cat) ?? "all",
+    brand: params.get("brand") ?? "",
+    price: isPriceKey(price) ? price : "",
+    sort: sort === "cheap" || sort === "dear" ? sort : "",
+    sale: params.get("sale") === "1",
+    q: params.get("q") ?? "",
+  };
+}
+
+/** Следит за адресом: ссылка вида /ru/catalog?brand=Dior открывает каталог с этим фильтром */
+function UrlFilters({ onChange }: { onChange: (f: Filters) => void }) {
+  const params = useSearchParams();
+  useEffect(() => onChange(parse(new URLSearchParams(params.toString()))), [params, onChange]);
+  return null;
+}
 
 /** `category` — страница раздела: категория зафиксирована, чипы категорий скрыты */
 export function Catalog({ lang, category }: { lang: Locale; category?: Category }) {
   const t = getDict(lang);
-  const [catState, setCat] = useState<Category | "all">("all");
-  const cat = category ?? catState;
-  const brands = category ? BRANDS.filter((b) => products.some((p) => p.category === category && p.brand === b)) : BRANDS;
-  const [brand, setBrand] = useState("");
-  const [q, setQ] = useState("");
+  const f = F[lang];
+  const [filters, setFilters] = useState<Filters>(NONE);
+  const { brand, price, sort, sale, q } = filters;
+  const cat = category ?? filters.cat;
 
-  // ссылка вида /ru/catalog?brand=Dior сразу открывает каталог с этим брендом
-  useEffect(() => {
-    const b = new URLSearchParams(window.location.search).get("brand");
-    if (b && BRANDS.includes(b)) setBrand(b);
-  }, []);
-
-  const counts = useMemo(() => {
-    const m = new Map<Category, number>();
-    for (const p of products) m.set(p.category, (m.get(p.category) ?? 0) + 1);
-    return m;
-  }, []);
+  // фильтры — в адресе: ссылкой можно поделиться, а «назад» со страницы товара их сохраняет
+  const change = (patch: Partial<Filters>) => {
+    const next = { ...filters, ...patch };
+    setFilters(next);
+    const url = new URLSearchParams();
+    if (!category && next.cat !== "all") url.set("cat", next.cat);
+    if (next.brand) url.set("brand", next.brand);
+    if (next.price) url.set("price", next.price);
+    if (next.sort) url.set("sort", next.sort);
+    if (next.sale) url.set("sale", "1");
+    if (next.q.trim()) url.set("q", next.q);
+    window.history.replaceState(null, "", url.size ? `?${url}` : window.location.pathname);
+  };
 
   const extra = useExtraProducts();
-  const list = useMemo(() => {
-    const query = q.trim().toLowerCase();
-    return [...extra, ...products].filter(
-      (p) =>
-        (cat === "all" || p.category === cat) &&
-        (!brand || p.brand === brand) &&
-        (!query || `${p.brand} ${p.name}`.toLowerCase().includes(query)),
-    );
-  }, [cat, brand, q, extra]);
+  const all = useMemo(() => [...extra, ...products], [extra]);
+  const counts = useMemo(() => {
+    const m = new Map<Category, number>();
+    for (const p of all) m.set(p.category, (m.get(p.category) ?? 0) + 1);
+    return m;
+  }, [all]);
+  const brands = useMemo(
+    () => [...new Set(all.filter((p) => !category || p.category === category).map((p) => p.brand))].sort((a, b) => a.localeCompare(b)),
+    [all, category],
+  );
+  const hasSale = all.some((p) => p.oldPrice && (!category || p.category === category));
 
-  const filtered = (!category && cat !== "all") || brand || q;
+  const list = useMemo(() => {
+    const found = searchProducts(all, q).filter(
+      (p) => (cat === "all" || p.category === cat) && (!brand || p.brand === brand) && (!sale || p.oldPrice) && inPrice(p, price),
+    );
+    if (!sort) return found;
+    const dir = sort === "cheap" ? 1 : -1;
+    // товары с ценой в долларах («под заказ») — в конце
+    return [...found].sort((a, b) => Number(!!a.usd) - Number(!!b.usd) || (a.price - b.price) * dir);
+  }, [all, cat, brand, price, sale, sort, q]);
+
+  const active = !!(brand || price || sale || q || (!category && cat !== "all"));
+  const reset = () => change({ ...NONE, sort });
 
   return (
     <div>
+      <Suspense fallback={null}>
+        <UrlFilters onChange={setFilters} />
+      </Suspense>
       <div className="sticky top-[calc(4.25rem+3px)] z-20 -mx-[var(--gutter)] border-b border-line/70 bg-paper/95 px-[var(--gutter)] py-3 backdrop-blur-md">
-        <div
-          className={`-mx-[var(--gutter)] mb-3 flex gap-2 overflow-x-auto px-[var(--gutter)] pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 ${
-            category ? "hidden" : ""
-          }`}
-        >
-          <Chip active={cat === "all"} onClick={() => setCat("all")}>
-            {t.catalog.all} <span className="opacity-60">{products.length}</span>
-          </Chip>
-          {CATEGORIES.filter((c) => counts.get(c)).map((c) => (
-            <Chip key={c} active={cat === c} onClick={() => setCat(c)}>
-              {t.categories[c]} <span className="opacity-60">{counts.get(c)}</span>
+        {category ? null : (
+          <div className="-mx-[var(--gutter)] mb-2.5 flex gap-2 overflow-x-auto px-[var(--gutter)] [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+            <Chip active={cat === "all"} onClick={() => change({ cat: "all" })}>
+              {t.catalog.all} <span className="opacity-60">{all.length}</span>
             </Chip>
-          ))}
-        </div>
-        <div className="flex gap-2">
-          <label className="relative flex-1">
+            {CATEGORIES.filter((c) => counts.get(c)).map((c) => (
+              <Chip key={c} active={cat === c} onClick={() => change({ cat: c })}>
+                {t.categories[c]} <span className="opacity-60">{counts.get(c)}</span>
+              </Chip>
+            ))}
+          </div>
+        )}
+        <div className="-mx-[var(--gutter)] flex items-center gap-2 overflow-x-auto px-[var(--gutter)] [scrollbar-width:none] sm:mx-0 sm:px-0">
+          {/* на телефоне вместо поля — «Поиск» в нижней панели */}
+          <label className="relative hidden min-w-56 flex-1 md:block">
             <span className="sr-only">{t.catalog.search}</span>
-            <svg
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-cocoa"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              aria-hidden
-            >
+            <svg className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-cocoa" width="16" height="16" viewBox="0 0 24 24" aria-hidden>
               <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
               <path d="m16 16 4.5 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
             </svg>
-            <input
-              type="search"
-              className="field h-11 min-h-0 py-0 pl-10"
-              placeholder={t.catalog.search}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
+            <input type="search" className="field h-11 min-h-0 rounded-full py-0 pl-10" placeholder={t.catalog.search} value={q} onChange={(e) => change({ q: e.target.value })} />
           </label>
-          <label className="w-[38%] max-w-56">
-            <span className="sr-only">{t.catalog.brand}</span>
-            <select className="field h-11 min-h-0 py-0" value={brand} onChange={(e) => setBrand(e.target.value)}>
-              <option value="">{t.catalog.allBrands}</option>
-              {brands.map((b) => (
-                <option key={b} value={b}>
-                  {b}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Pick label={t.catalog.brand} value={brand} onChange={(v) => change({ brand: v })} options={[["", t.catalog.allBrands], ...brands.map((b): [string, string] => [b, b])]} />
+          <Pick
+            label={f.price}
+            value={price}
+            onChange={(v) => change({ price: isPriceKey(v) ? v : "" })}
+            options={[["", priceRangeLabel("", lang)], ...PRICE_RANGES.map((r): [string, string] => [r.key, priceRangeLabel(r.key, lang)])]}
+          />
+          <Pick label={f.sort} value={sort} plain onChange={(v) => change({ sort: v as Sort })} options={(["", "cheap", "dear"] as const).map((s) => [s, f.sorts[s]])} />
+          {hasSale ? (
+            <Chip active={sale} onClick={() => change({ sale: !sale })}>
+              {f.sale}
+            </Chip>
+          ) : null}
         </div>
       </div>
 
-      <p className="mt-5 text-sm text-cocoa" aria-live="polite">
-        {t.catalog.found(list.length)}
-      </p>
+      <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-cocoa">
+        <p aria-live="polite">{t.catalog.found(list.length)}</p>
+        {q ? (
+          <p className="md:hidden">
+            {f.query}: «{q}»
+          </p>
+        ) : null}
+        {active ? (
+          <button type="button" onClick={reset} className="underline underline-offset-4 hover:text-ink">
+            {f.clear}
+          </button>
+        ) : null}
+      </div>
 
       {list.length === 0 ? (
         <div className="mt-8 flex flex-col items-start gap-4 rounded-2xl bg-well p-6">
           <p className="text-cocoa">{t.catalog.empty}</p>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => {
-              setCat("all");
-              setBrand("");
-              setQ("");
-            }}
-          >
+          <button type="button" className="btn btn-ghost" onClick={reset}>
             {t.catalog.reset}
           </button>
         </div>
@@ -121,12 +163,28 @@ export function Catalog({ lang, category }: { lang: Locale; category?: Category 
         <ul className="mt-4 grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-x-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {list.map((p, i) => (
             <li key={p.slug}>
-              <ProductCard p={p} lang={lang} priority={!filtered && i < 4} />
+              <ProductCard p={p} lang={lang} priority={!active && i < 4} />
             </li>
           ))}
         </ul>
       )}
     </div>
+  );
+}
+
+/** Выпадающий список-таблетка; выбранный фильтр выделен */
+function Pick({ label, value, onChange, options, plain }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][]; plain?: boolean }) {
+  return (
+    <label className="shrink-0">
+      <span className="sr-only">{label}</span>
+      <select className="pill-select" data-on={value && !plain ? "" : undefined} value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map(([v, text]) => (
+          <option key={v} value={v}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -145,8 +203,6 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
   );
 }
 
-/** Цена на карточке: «от …» при разных вариантах, «$» для флаконов под заказ */
-
 export function ProductCard({ p, lang, priority }: { p: ProductWithImages; lang: Locale; priority?: boolean }) {
   const t = getDict(lang);
   const { add, setQty, lines } = useCart();
@@ -159,6 +215,7 @@ export function ProductCard({ p, lang, priority }: { p: ProductWithImages; lang:
   useExtraProducts(); // перерисовать карточку, когда придут правки из админки
   const ordered = sales.orders.get(p.slug) ?? 0;
   const hit = sales.hits.has(p.slug);
+  const rating = useRating(p.slug);
 
   return (
     <article className="group flex h-full flex-col font-product">
@@ -192,6 +249,7 @@ export function ProductCard({ p, lang, priority }: { p: ProductWithImages; lang:
         ) : null}
       </Link>
       </Tilt>
+      <Heart slug={p.slug} name={p.name} lang={lang} className="absolute right-2 top-2 z-[2]" />
       <div className="absolute bottom-2.5 right-2.5 z-[2]">
           {p.usd ? (
             <Link
@@ -256,6 +314,14 @@ export function ProductCard({ p, lang, priority }: { p: ProductWithImages; lang:
             {p.name}
           </Link>
         </h3>
+        {rating ? (
+          <p className="mt-1 flex items-center gap-1 text-[0.78rem] text-cocoa">
+            <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden fill="var(--gold-deep)">
+              <path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8L12 2.8z" />
+            </svg>
+            <span className="font-semibold text-ink">{rating.avg.toFixed(1)}</span> {t.reviews.count(rating.count)}
+          </p>
+        ) : null}
         {ordered >= MIN_ORDERS ? (
           <p className="mt-1 flex items-center gap-1 text-[0.78rem] text-cocoa">
             <BagIcon />

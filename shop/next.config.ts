@@ -19,6 +19,10 @@ const nextConfig: NextConfig = {
         // фото товаров, добавленных через админку, лежат в хранилище Supabase
         images: { remotePatterns: [{ protocol: "https", hostname: "*.supabase.co" }] },
       }),
+  // карта сайта: route.export.ts для GitHub Pages, route.server.ts для обычной сборки
+  pageExtensions: ["tsx", "ts", pages ? "export.ts" : "server.ts"],
+  // своя страница 404 (src/app/global-not-found.tsx): корневых макетов два — магазин и админка
+  experimental: { globalNotFound: true },
   env: { NEXT_PUBLIC_BASE_PATH: basePath },
   turbopack: {
     rules: {

@@ -1,10 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCart } from "./cart";
 import { TelegramIcon } from "./cart-drawer";
+import { Heart } from "./heart";
 import { useLiveProduct } from "@/lib/extra-products";
+import { recent } from "@/lib/saved";
 import { track } from "@/lib/track";
 import { getDict, type Locale } from "@/lib/i18n";
 import { TELEGRAM, formatPrice, telegramLink } from "@/lib/site";
@@ -25,7 +27,7 @@ export function Gallery({ images: base, video, alt, slug }: { images: string[]; 
     <div>
       <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-well">
         {current?.kind === "image" ? (
-          <Image src={current.src} alt={alt} fill priority sizes="(min-width: 768px) 21rem, 90vw" className="object-cover" />
+          <Image src={current.src} alt={alt} fill priority sizes="(min-width: 1280px) 27rem, (min-width: 768px) 21rem, 90vw" className="object-cover" />
         ) : current?.kind === "video" ? (
           <video
             key={current.src}
@@ -72,7 +74,20 @@ export function BuyBox({ slug, lang }: { slug: string; lang: Locale }) {
   const t = getDict(lang);
   const p = useLiveProduct(slug)!;
   const { add, setOpen } = useCart();
-  useEffect(() => track("view", slug), [slug]);
+  useEffect(() => {
+    track("view", slug);
+    recent.push(slug, 12);
+  }, [slug]);
+  // на телефоне, когда кнопка «В корзину» ушла за край экрана, цена и кнопка — внизу
+  const actions = useRef<HTMLDivElement>(null);
+  const [bar, setBar] = useState(false);
+  useEffect(() => {
+    const el = actions.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setBar(!e.isIntersecting), { rootMargin: "0px 0px -16px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   // флаконы под заказ (цена в $) заказываются через Telegram, а не через корзину
   const isUsd = !!p.usd;
   const options = p.variants ?? p.usd?.map((u) => ({ label: u.label, price: u.usd }));
@@ -123,7 +138,7 @@ export function BuyBox({ slug, lang }: { slug: string; lang: Locale }) {
         </p>
       ) : null}
 
-      <div className="mt-7 flex flex-col gap-2.5 sm:flex-row">
+      <div ref={actions} className="mt-7 flex flex-col gap-2.5 sm:flex-row">
         {isUsd ? (
           <a
             href={telegramLink(TELEGRAM.manager, t.product.orderText(fullName, priceText))}
@@ -165,6 +180,67 @@ export function BuyBox({ slug, lang }: { slug: string; lang: Locale }) {
         </a>
         )}
       </div>
+
+      <div inert={!bar} data-on={bar ? "" : undefined} className="buy-bar fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
+        <div className="shell flex h-[4.5rem] items-center justify-between gap-3">
+          <span className="min-w-0">
+            <span className="block truncate text-xs text-cocoa">
+              {p.name}
+              {variant ? `, ${variant}` : ""}
+            </span>
+            <span className="block text-lg font-semibold leading-tight text-rose-deep">{priceText}</span>
+          </span>
+          {isUsd ? (
+            <a href={telegramLink(TELEGRAM.manager, t.product.orderText(fullName, priceText))} target="_blank" rel="noopener" className="btn btn-primary px-5">
+              {t.product.order}
+            </a>
+          ) : (
+            <button
+              type="button"
+              className={`btn btn-primary px-6 ${added ? "bg-rose" : ""}`}
+              onClick={() => {
+                if (added) return setOpen(true);
+                add(p.slug, variant);
+                setAdded(true);
+              }}
+            >
+              {added ? t.product.added : t.product.add}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const SHARE = { ru: ["Поделиться", "Ссылка скопирована"], uz: ["Ulashish", "Havola nusxalandi"] } as const;
+
+/** Сердце и «Поделиться»: на телефоне — системное окно, на компьютере — ссылка в буфер */
+export function ProductActions({ slug, name, lang }: { slug: string; name: string; lang: Locale }) {
+  const [copied, setCopied] = useState(false);
+  const [label, done] = SHARE[lang];
+  async function share() {
+    const url = window.location.href;
+    try {
+      if (navigator.share && matchMedia("(pointer: coarse)").matches) return await navigator.share({ title: name, url });
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2200);
+    } catch {
+      /* окно закрыли или буфер недоступен */
+    }
+  }
+  return (
+    <div className="flex items-center gap-1.5">
+      <span role="status" className={`text-xs text-cocoa transition-opacity ${copied ? "opacity-100" : "opacity-0"}`}>
+        {copied ? done : ""}
+      </span>
+      <button type="button" onClick={share} aria-label={label} title={label} className="icon-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 15V4m0 0L8 8m4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
+        </svg>
+      </button>
+      <Heart slug={slug} name={name} lang={lang} className="!border-line" />
     </div>
   );
 }

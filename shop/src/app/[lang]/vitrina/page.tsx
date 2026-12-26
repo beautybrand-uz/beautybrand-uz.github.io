@@ -6,8 +6,8 @@ import { isLocale } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
 
 const T = {
-  ru: { title: "Витрина", lead: "Нажмите на товар — он сойдёт с полки и повернётся. Потяните его, чтобы покрутить, и положите в корзину прямо отсюда." },
-  uz: { title: "Vitrina", lead: "Mahsulotni bosing — u javondan tushib aylanadi. Aylantirish uchun torting va shu yerdan savatga soling." },
+  ru: { title: "Витрина", lead: "Каждая таблетка — настоящий товар магазина. Нажмите на оттенок и посмотрите в зеркало." },
+  uz: { title: "Vitrina", lead: "Har bir tus — do‘kondagi haqiqiy mahsulot. Tusni bosing va oynaga qarang." },
 } as const;
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/vitrina">): Promise<Metadata> {
@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/vitrina">)
   };
 }
 
-/** Витрина: полки с объёмными упаковками (components/ui/skincare-product-shelf) */
+/** Витрина: раскрытая палетка, где каждая таблетка — товар (components/vitrina) */
 export default async function VitrinaPage({ params }: PageProps<"/[lang]/vitrina">) {
   const { lang } = await params;
   if (!isLocale(lang)) notFound();

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BuyBox, Gallery } from "./product-client";
+import { BuyBox, Gallery, ProductActions } from "./product-client";
+import { RecentlyViewed, SimilarProducts } from "./product-rail";
 import { ProductReviews } from "./reviews";
 import { getProduct, type ProductWithImages } from "@/data/products";
 import { loadExtraProducts } from "@/lib/extra-products";
@@ -42,7 +43,10 @@ export function ItemView({ lang }: { lang: Locale }) {
       <div className="mt-3 grid gap-8 font-product md:grid-cols-2 md:gap-12">
         <Gallery images={p.images} alt={`${p.brand} ${p.name}`} />
         <div className="md:pt-4">
-          <p className="text-[0.78rem] font-semibold uppercase tracking-[0.12em] text-cocoa">{p.brand}</p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-[0.78rem] font-semibold uppercase tracking-[0.12em] text-cocoa">{p.brand}</p>
+            <ProductActions slug={p.slug} name={`${p.brand} ${p.name}`} lang={lang} />
+          </div>
           <h1 className="mt-2 text-[2rem] font-semibold leading-[1.04] tracking-[-0.035em] text-balance sm:text-[2.5rem]">{p.name}</h1>
           {p.description[lang] ? <p className="mt-5 max-w-[60ch] whitespace-pre-line leading-relaxed">{p.description[lang]}</p> : null}
           <BuyBox slug={p.slug} lang={lang} />
@@ -52,7 +56,9 @@ export function ItemView({ lang }: { lang: Locale }) {
           </ul>
         </div>
       </div>
+      <SimilarProducts slug={p.slug} lang={lang} />
       <ProductReviews slug={p.slug} productName={`${p.brand} ${p.name}`} lang={lang} />
+      <RecentlyViewed lang={lang} except={p.slug} />
     </div>
   );
 }

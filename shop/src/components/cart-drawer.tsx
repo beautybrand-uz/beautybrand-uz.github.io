@@ -162,8 +162,8 @@ export function CartDrawer({ lang }: { lang: Locale }) {
         aria-label={t.cart.title}
         tabIndex={-1}
         inert={!open}
-        className={`drawer absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-paper shadow-2xl outline-none ${
-          open ? "translate-x-0" : "translate-x-full"
+        className={`drawer absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-paper outline-none ${
+          open ? "translate-x-0 shadow-2xl" : "translate-x-full"
         }`}
       >
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-line px-5">
