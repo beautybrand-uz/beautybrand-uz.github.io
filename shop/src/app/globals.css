@@ -687,20 +687,6 @@ body {
     radial-gradient(45% 60% at 100% 0%, var(--vp-c), transparent 75%);
   opacity: 0.34;
 }
-/* облако пудры, которое расходится из-за фото при смене товара */
-.vp-puff {
-  position: absolute;
-  z-index: -2;
-  left: 22%;
-  top: 50%;
-  width: 95%;
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  pointer-events: none;
-  background: radial-gradient(closest-side, var(--vp-c), transparent);
-  animation: vp-puff 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-@keyframes vp-puff { from { opacity: 0.6; transform: scale(0.45); } to { opacity: 0; transform: scale(1.35); } }
 
 .vp-view {
   display: grid;
@@ -720,36 +706,21 @@ body {
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85), 0 24px 36px -20px rgba(42, 26, 21, 0.6);
 }
 .vp-shot { position: absolute; inset: 0; }
-/* волна жидкого блеска и новое фото открываются одной маской: фото чуть позади блеска */
-.vp-coat,
-.vp-shot[data-state="new"] {
-  mask: var(--mask) 0 0 / 200% 100% no-repeat;
-  animation: vp-paint 850ms cubic-bezier(0.6, 0, 0.25, 1) both;
-}
-.vp-coat { position: absolute; inset: 0; background: var(--vp-c); }
-/* свет по кромке и перелив внутри блеска — едут вместе с маской */
-.vp-coat::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--gloss) 0 0 / 200% 100% no-repeat;
-  animation: vp-flow 850ms cubic-bezier(0.6, 0, 0.25, 1) both;
-}
+/* новое фото мягко проявляется поверх прошлого */
 .vp-shot[data-state="wait"] { opacity: 0; }
-.vp-shot[data-state="new"] { animation-duration: 1000ms; animation-delay: 300ms; }
-.vp-shot[data-state="new"] img { animation: vp-settle 1700ms cubic-bezier(0.22, 1, 0.36, 1) 300ms both; }
-@keyframes vp-paint { from { mask-position: 200% 0; } to { mask-position: 0 0; } }
-@keyframes vp-flow { from { background-position: 200% 0; } to { background-position: 0 0; } }
-@keyframes vp-settle { from { transform: scale(1.14); } to { transform: none; } }
+.vp-shot[data-state="new"] { animation: vp-fade 800ms ease both; }
+.vp-shot[data-state="new"] img { animation: vp-settle 1400ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes vp-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vp-settle { from { transform: scale(1.06); } to { transform: none; } }
 
-/* текст выходит строка за строкой вслед за волной */
+/* текст выходит строка за строкой вслед за фото */
 .vp-text > :not(ul),
-.vp-text li { animation: vp-line 650ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 250ms) both; }
-.vp-text > h2 { --d: 330ms; }
-.vp-text li { --d: 430ms; }
-.vp-text li:nth-child(2) { --d: 500ms; }
-.vp-text li:nth-child(3) { --d: 570ms; }
-.vp-text > p:last-child { --d: 660ms; }
+.vp-text li { animation: vp-line 650ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 60ms) both; }
+.vp-text > h2 { --d: 120ms; }
+.vp-text li { --d: 200ms; }
+.vp-text li:nth-child(2) { --d: 260ms; }
+.vp-text li:nth-child(3) { --d: 320ms; }
+.vp-text > p:last-child { --d: 380ms; }
 @keyframes vp-line { from { opacity: 0; transform: translateX(-14px); filter: blur(5px); } to { opacity: 1; transform: none; filter: none; } }
 
 .vp-hinge { display: none; }
@@ -877,7 +848,6 @@ body {
 .brand-cell:focus-visible .brand-paint { clip-path: inset(0); }
 @media (prefers-reduced-motion: reduce) {
   .vp-lid, .vp-pans li, .vp-shot[data-state="new"], .vp-shot[data-state="new"] img, .vp-text > *, .vp-text li, .heart-pop { animation: none; }
-  .vp-coat, .vp-puff { display: none; }
 }
 
 /* Круглая кнопка-иконка: поиск, избранное, «поделиться» */

@@ -10,6 +10,7 @@ import { getDict, type Locale } from "@/lib/i18n";
 import { STORES, TELEGRAM, formatPrice, telegramLink } from "@/lib/site";
 import { rest, supabaseEnabled } from "@/lib/supabase";
 import { productHref } from "@/lib/extra-products";
+import { Lines } from "./lines";
 
 type Method = string; // id магазина или "delivery"
 
@@ -182,7 +183,7 @@ export function CartDrawer({ lang }: { lang: Locale }) {
 
         {lines.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-5 px-8 text-center">
-            <p className="text-cocoa">{t.cart.empty}</p>
+            <p className="text-cocoa"><Lines text={t.cart.empty} /></p>
             <Link href={`/${lang}/catalog`} onClick={() => setOpen(false)} className="btn btn-primary">
               {t.cart.emptyAction}
             </Link>
@@ -190,7 +191,7 @@ export function CartDrawer({ lang }: { lang: Locale }) {
         ) : sent ? (
           <div className="flex flex-1 flex-col justify-center gap-4 px-6">
             <p className="font-display text-xl font-medium">{t.cart.sentTitle}</p>
-            <p className="text-cocoa">{t.cart.sentText}</p>
+            <p className="text-cocoa"><Lines text={t.cart.sentText} /></p>
             <div className="mt-2 flex flex-col gap-2.5">
               <button type="button" onClick={copy} className="btn btn-ghost">
                 {copied ? t.cart.copied : t.cart.copy}
@@ -348,7 +349,7 @@ export function CartDrawer({ lang }: { lang: Locale }) {
                 />
               </Field>
 
-              <p className="text-xs leading-relaxed text-cocoa">{t.cart.note}</p>
+              <p className="text-xs leading-relaxed text-cocoa"><Lines text={t.cart.note} /></p>
 
               <button type="submit" className="btn btn-primary w-full">
                 <TelegramIcon />

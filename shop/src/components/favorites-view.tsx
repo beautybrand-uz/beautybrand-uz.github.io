@@ -8,6 +8,7 @@ import { getProduct, type ProductWithImages } from "@/data/products";
 import { useExtraProducts } from "@/lib/extra-products";
 import type { Locale } from "@/lib/i18n";
 import { favorites, useFavorites } from "@/lib/saved";
+import { Lines } from "./lines";
 
 const T = {
   ru: { title: "Избранное", lead: "Список хранится в этом браузере, вход не нужен.", empty: "Здесь пока пусто", emptyText: "Нажмите на сердце на карточке товара, и он появится здесь.", go: "Перейти в каталог", clear: "Очистить избранное" },
@@ -29,7 +30,7 @@ export function FavoritesView({ lang }: { lang: Locale }) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-medium sm:text-4xl">{t.title}</h1>
-          <p className="mt-2 text-cocoa">{t.lead}</p>
+          <p className="mt-2 text-cocoa"><Lines text={t.lead} /></p>
         </div>
         {items.length ? (
           <button type="button" onClick={favorites.clear} className="py-2 text-sm text-cocoa underline underline-offset-4 hover:text-ink">

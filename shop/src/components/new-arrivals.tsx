@@ -8,6 +8,7 @@ import { products } from "@/data/products";
 import type { Locale } from "@/lib/i18n";
 import { priceLabel } from "@/lib/price";
 import { Tilt } from "./tilt";
+import { Lines } from "./lines";
 
 const COUNT = 5;
 
@@ -48,7 +49,7 @@ export function NewArrivals({ lang }: { lang: Locale }) {
           <div>
             <p className="flex items-center gap-2 text-[0.75rem] font-semibold uppercase tracking-[0.16em] text-rose-deep">
               <span aria-hidden className="pick-dot relative size-2 rounded-full bg-rose-deep" />
-              {t.lead}
+              <Lines text={t.lead} />
             </p>
             <h2 id="na-title" className="mt-1.5 font-display text-2xl font-medium sm:text-3xl">
               {t.title}
@@ -116,7 +117,7 @@ export function NewArrivals({ lang }: { lang: Locale }) {
               {p.name}
             </h3>
             <p className="rise mt-3 max-w-[56ch] text-[0.95rem] leading-relaxed text-cocoa" style={{ animationDelay: "120ms" }}>
-              {p.description[lang]}
+              <Lines text={p.description[lang]} />
             </p>
             {points.length ? (
               <ul className="mt-4 space-y-1.5 text-[0.92rem]">

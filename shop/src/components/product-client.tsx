@@ -10,6 +10,7 @@ import { recent } from "@/lib/saved";
 import { track } from "@/lib/track";
 import { getDict, type Locale } from "@/lib/i18n";
 import { TELEGRAM, formatPrice, telegramLink } from "@/lib/site";
+import { Lines } from "./lines";
 
 type Slide = { kind: "image"; src: string } | { kind: "video"; src: string; poster: string };
 
@@ -248,6 +249,6 @@ export function ProductActions({ slug, name, lang }: { slug: string; name: strin
 /** Название или описание товара с учётом правок из админки (до загрузки — текст из каталога) */
 export function LiveText({ slug, field, lang, fallback }: { slug: string; field: "name" | "description"; lang: Locale; fallback: string }) {
   const p = useLiveProduct(slug);
-  if (!p) return <>{fallback}</>;
-  return <>{field === "name" ? p.name : p.description[lang]}</>;
+  if (field === "name") return <>{p?.name ?? fallback}</>;
+  return <Lines text={p?.description[lang] ?? fallback} />;
 }

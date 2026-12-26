@@ -15,6 +15,7 @@ import { ReviewsFeed } from "@/components/reviews";
 import { BRANDS } from "@/data/products";
 import { getDict, isLocale } from "@/lib/i18n";
 import { PHONE, SITE_URL, STORES, TELEGRAM, telegramLink } from "@/lib/site";
+import { Lines } from "@/components/lines";
 
 const DAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -58,7 +59,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             {t.hero.title}
           </h1>
           <p className="rise mt-6 max-w-[42ch] text-[1.05rem] leading-relaxed text-cocoa lg:text-lg" style={{ animationDelay: "90ms" }}>
-            {t.hero.lead}
+            <Lines text={t.hero.lead} />
           </p>
           {/* о компании — три факта вместо кнопок */}
           <dl className="rise relative isolate mt-9 grid max-w-[40rem] grid-cols-3 gap-4 pt-8 sm:gap-6" style={{ animationDelay: "180ms" }}>
@@ -94,7 +95,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
 
       <section id="stores" className="shell pt-24">
         <h2 className="font-display text-2xl font-medium tracking-[-0.01em] sm:text-3xl">{t.stores.title}</h2>
-        <p className="mt-2 text-cocoa">{t.stores.lead}</p>
+        <p className="mt-2 text-cocoa"><Lines text={t.stores.lead} /></p>
         <div className="mt-6 space-y-3">
           <StoreCompacts lang={lang} />
           <StoreHours lang={lang} />

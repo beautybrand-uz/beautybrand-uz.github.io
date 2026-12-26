@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { Lines } from "./lines";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
@@ -21,7 +22,7 @@ export function NotFoundView() {
         404
       </p>
       <h1 className="mt-6 font-display text-3xl font-medium">{t.title}</h1>
-      <p className="mt-3 max-w-[46ch] leading-relaxed text-cocoa">{t.text}</p>
+      <p className="mt-3 max-w-[46ch] leading-relaxed text-cocoa"><Lines text={t.text} /></p>
       <div className="mt-7 flex flex-wrap justify-center gap-2.5">
         <a href={`${BASE}/${lang}/catalog/`} className="btn btn-primary">
           {t.catalog}

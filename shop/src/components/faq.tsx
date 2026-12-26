@@ -3,6 +3,7 @@ import { TelegramIcon } from "./cart-drawer";
 import { FAQ } from "@/data/faq";
 import type { Locale } from "@/lib/i18n";
 import { PHONE, TELEGRAM, telegramLink } from "@/lib/site";
+import { Lines } from "./lines";
 
 const T = {
   ru: { title: "Вопросы и ответы", all: "Все вопросы", more: "Не нашли ответа?", moreText: "Напишите менеджеру в Telegram или позвоните.", write: "Написать менеджеру" },
@@ -23,7 +24,7 @@ export function FaqList({ lang, limit }: { lang: Locale; limit?: number }) {
               </svg>
             </span>
           </summary>
-          <p className="max-w-[62ch] pb-6 pr-12 leading-relaxed text-cocoa">{x.a}</p>
+          <p className="max-w-[62ch] pb-6 pr-12 leading-relaxed text-cocoa"><Lines text={x.a} /></p>
         </details>
       ))}
     </div>
@@ -35,7 +36,7 @@ export function FaqHelp({ lang }: { lang: Locale }) {
   return (
     <div className="finder-case self-start rounded-[2rem] p-7 text-paper sm:p-8">
       <p className="font-display text-2xl font-medium">{t.more}</p>
-      <p className="mt-2 text-paper/75">{t.moreText}</p>
+      <p className="mt-2 text-paper/75"><Lines text={t.moreText} /></p>
       <div className="mt-6 flex flex-wrap gap-2.5">
         <a href={telegramLink(TELEGRAM.manager)} target="_blank" rel="noopener" className="btn bg-paper text-ink hover:bg-gold">
           <TelegramIcon />

@@ -7,6 +7,7 @@ import { getProduct } from "@/data/products";
 import { getDict, type Locale } from "@/lib/i18n";
 import { fetchReviews, reviewsEnabled, submitReview, type Review } from "@/lib/reviews";
 import { TELEGRAM, telegramLink } from "@/lib/site";
+import { Lines } from "./lines";
 
 const STAR = "M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8L12 2.8z";
 
@@ -114,7 +115,7 @@ function ReviewForm({ slug, productName, lang, onSent }: { slug: string; product
     return (
       <div className="rounded-2xl bg-well p-5" role="status">
         <Stars value={rating} size={18} />
-        <p className="mt-2 font-medium">{state === "sent" ? t.thanks : t.thanksTg}</p>
+        <p className="mt-2 font-medium"><Lines text={state === "sent" ? t.thanks : t.thanksTg} /></p>
       </div>
     );
   }
@@ -165,7 +166,7 @@ function ReviewForm({ slug, productName, lang, onSent }: { slug: string; product
         value={trap}
         onChange={(e) => setTrap(e.target.value)}
       />
-      {state === "error" ? <p className="text-sm text-rose" role="alert">{t.errSend}</p> : null}
+      {state === "error" ? <p className="text-sm text-rose" role="alert"><Lines text={t.errSend} /></p> : null}
       <button type="submit" className="btn btn-primary w-full sm:w-auto" disabled={state === "sending"}>
         {state === "sending" ? t.sending : t.submit}
       </button>
@@ -237,7 +238,7 @@ export function ProductReviews({ slug, productName, lang }: { slug: string; prod
               ))}
             </ul>
           ) : (
-            <p className="rounded-2xl bg-well p-5 text-cocoa">{failed ? t.loadError : t.empty}</p>
+            <p className="rounded-2xl bg-well p-5 text-cocoa"><Lines text={failed ? t.loadError : t.empty} /></p>
           )}
         </div>
         <ReviewForm slug={slug} productName={productName} lang={lang} onSent={() => {}} />
@@ -263,7 +264,7 @@ export function ReviewsFeed({ lang }: { lang: Locale }) {
         <h2 id="feed-title" className="font-display text-3xl font-medium sm:text-4xl">
           {t.title}
         </h2>
-        <p className="mt-2 max-w-[60ch] text-cocoa">{t.lead}</p>
+        <p className="mt-2 max-w-[60ch] text-cocoa"><Lines text={t.lead} /></p>
       </div>
       {/* бегущая лента: список продублирован, пауза при наведении и касании */}
       <div className="marquee reviews-marquee mt-6 [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]">

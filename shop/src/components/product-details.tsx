@@ -1,5 +1,6 @@
 import { NOTE, getDetails, type Note } from "@/data/details";
 import type { Locale } from "@/lib/i18n";
+import { Lines } from "./lines";
 
 const T = {
   ru: {
@@ -86,9 +87,9 @@ export function ProductDetails({ slug, lang }: { slug: string; lang: Locale }) {
             ))}
           </ul>
           <p className="mt-4 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-cocoa">{t.howTo}</p>
-          <p className="mt-1 text-[0.88rem] leading-snug">{d.howTo[lang]}</p>
+          <p className="mt-1 text-[0.88rem] leading-snug"><Lines text={d.howTo[lang]} /></p>
           <p className="mt-3 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-cocoa">{t.forWhom}</p>
-          <p className="mt-1 text-[0.88rem] leading-snug">{d.forWhom[lang]}</p>
+          <p className="mt-1 text-[0.88rem] leading-snug"><Lines text={d.forWhom[lang]} /></p>
         </>
       )}
     </section>

@@ -8,6 +8,7 @@ import { useExtraProducts } from "@/lib/extra-products";
 import { GOALS, PRICE_RANGES, goalsOf, inPrice, priceRangeLabel, type Goal, type PriceKey } from "@/lib/goals";
 import type { Locale } from "@/lib/i18n";
 import { TELEGRAM, telegramLink } from "@/lib/site";
+import { Lines } from "./lines";
 
 const T = {
   ru: {
@@ -62,7 +63,7 @@ export function Finder({ lang }: { lang: Locale }) {
       <h2 id="finder-title" className="font-display text-3xl font-medium sm:text-4xl">
         {t.title}
       </h2>
-      <p className="mt-2 max-w-[56ch] text-cocoa">{t.lead}</p>
+      <p className="mt-2 max-w-[56ch] text-cocoa"><Lines text={t.lead} /></p>
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:gap-8">
         <div className="finder-case self-start rounded-[2rem] p-5 text-paper sm:p-7">
           <fieldset>
@@ -117,7 +118,7 @@ export function Finder({ lang }: { lang: Locale }) {
               ))}
             </ul>
           ) : (
-            <p className="rounded-2xl bg-well p-6 text-cocoa">{t.none}</p>
+            <p className="rounded-2xl bg-well p-6 text-cocoa"><Lines text={t.none} /></p>
           )}
         </div>
       </div>

@@ -8,6 +8,7 @@ import { ProductReviews } from "./reviews";
 import { getProduct, type ProductWithImages } from "@/data/products";
 import { loadExtraProducts } from "@/lib/extra-products";
 import { getDict, type Locale } from "@/lib/i18n";
+import { Lines } from "./lines";
 
 export function ItemView({ lang }: { lang: Locale }) {
   const t = getDict(lang);
@@ -48,7 +49,7 @@ export function ItemView({ lang }: { lang: Locale }) {
             <ProductActions slug={p.slug} name={`${p.brand} ${p.name}`} lang={lang} />
           </div>
           <h1 className="mt-2 text-[2rem] font-semibold leading-[1.04] tracking-[-0.035em] text-balance sm:text-[2.5rem]">{p.name}</h1>
-          {p.description[lang] ? <p className="mt-5 max-w-[60ch] whitespace-pre-line leading-relaxed">{p.description[lang]}</p> : null}
+          {p.description[lang] ? <p className="mt-5 max-w-[60ch] leading-relaxed"><Lines text={p.description[lang]} /></p> : null}
           <BuyBox slug={p.slug} lang={lang} />
           <ul className="mt-8 space-y-2 border-t border-line pt-6 text-sm text-cocoa">
             <li>{t.product.original}</li>

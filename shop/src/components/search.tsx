@@ -12,6 +12,7 @@ import { priceLabel } from "@/lib/price";
 import { searchProducts } from "@/lib/search";
 import { setSearchOpen, useSearchOpen } from "@/lib/search-ui";
 import { TELEGRAM, telegramLink } from "@/lib/site";
+import { Lines } from "./lines";
 
 const T = {
   ru: {
@@ -156,7 +157,7 @@ export function SearchDialog({ lang }: { lang: Locale }) {
                 </>
               ) : (
                 <div className="flex flex-col items-start gap-4">
-                  <p className="max-w-[52ch] text-cocoa">{t.none}</p>
+                  <p className="max-w-[52ch] text-cocoa"><Lines text={t.none} /></p>
                   <a href={telegramLink(TELEGRAM.manager, t.askText(q.trim()))} target="_blank" rel="noopener" className="btn btn-primary">
                     <TelegramIcon />
                     {t.ask}

@@ -7,6 +7,7 @@ import { RECEIPT_T, receiptItems, receiptWhere } from "./order-receipt";
 import { getDict, type Locale } from "@/lib/i18n";
 import { decodeReceipt, loadReceipts, receiptDate, receiptUrl, type ReceiptData } from "@/lib/receipt";
 import { TELEGRAM, formatPrice, telegramLink } from "@/lib/site";
+import { Lines } from "./lines";
 
 const T = {
   ru: {
@@ -58,7 +59,7 @@ export function ReceiptView({ lang }: { lang: Locale }) {
   if (!r)
     return (
       <div className="mx-auto max-w-xl">
-        {bad ? <p className="rounded-2xl border border-line bg-white/60 p-4 text-cocoa">{t.bad}</p> : null}
+        {bad ? <p className="rounded-2xl border border-line bg-white/60 p-4 text-cocoa"><Lines text={t.bad} /></p> : null}
         <h2 className="mt-6 font-display text-2xl font-medium">{t.mine}</h2>
         {list.length ? (
           <ul className="mt-4 divide-y divide-line rounded-2xl border border-line bg-white/60">
@@ -75,7 +76,7 @@ export function ReceiptView({ lang }: { lang: Locale }) {
             ))}
           </ul>
         ) : (
-          <p className="mt-3 text-cocoa">{t.none}</p>
+          <p className="mt-3 text-cocoa"><Lines text={t.none} /></p>
         )}
         <Link href={`/${lang}/catalog`} className="btn btn-primary mt-6">
           {t.catalog}
@@ -96,7 +97,7 @@ export function ReceiptView({ lang }: { lang: Locale }) {
         <h2 className="font-display text-2xl font-medium">
           {t.title} {r.c}
         </h2>
-        <p className="mt-3 leading-relaxed text-cocoa">{t.note}</p>
+        <p className="mt-3 leading-relaxed text-cocoa"><Lines text={t.note} /></p>
         <div className="mt-6 flex flex-wrap gap-3">
           <a href={ask("exchange")} target="_blank" rel="noopener" className="btn btn-primary">
             {t.exchange}

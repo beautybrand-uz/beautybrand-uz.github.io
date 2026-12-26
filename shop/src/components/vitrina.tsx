@@ -12,7 +12,6 @@ import { productHref, useExtraProducts } from "@/lib/extra-products";
 import { getDict, type Locale } from "@/lib/i18n";
 import { priceLabel } from "@/lib/price";
 
-const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const AUTO_MS = 4200;
 const ORDER = Object.keys(PANS);
 
@@ -27,7 +26,7 @@ function isLight(hex: string) {
   return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 140;
 }
 
-/** Фото в зеркале: old — под блеском, wait — ещё грузится (виден блеск), new — проступает вслед за волной */
+/** Фото в зеркале: old — прошлое, снизу; wait — ещё грузится; new — проявляется поверх */
 function Photo({ src, state, onLoad }: { src: string; state: "old" | "wait" | "new"; onLoad?: () => void }) {
   return (
     <span className="vp-shot" data-state={state}>
@@ -38,7 +37,7 @@ function Photo({ src, state, onLoad }: { src: string; state: "old" | "wait" | "n
 
 /**
  * Витрина-палетка: раскрытая пудреница. В корпусе — таблетки, по одной на товар (цвет с его фото),
- * в зеркале — выбранный товар. При смене по фото проходит волна блеска этого цвета, следом проступает новое. Пока палетку не трогали, товары сменяются сами.
+ * в зеркале — выбранный товар. При смене новое фото мягко проявляется поверх старого. Пока палетку не трогали, товары сменяются сами.
  * Стили — «Витрина-палетка» в globals.css.
  */
 export function Vitrina({ lang }: { lang: Locale }) {
@@ -51,7 +50,7 @@ export function Vitrina({ lang }: { lang: Locale }) {
     return [...[...products].sort((a, b) => at(a.slug) - at(b.slug)), ...extra].filter((p) => p.images[0]);
   }, [extra]);
 
-  // прошлый товар остаётся под блеском, пока его не закроет новое фото
+  // прошлый товар остаётся снизу, пока поверх не проявится новый
   const [view, setView] = useState<{ slug: string; prev: string | null }>({ slug: "dior-glow-stick-012-rosewood", prev: null });
   const [loaded, setLoaded] = useState<Record<string, boolean>>({});
   const { slug } = view;
@@ -94,16 +93,14 @@ export function Vitrina({ lang }: { lang: Locale }) {
 
   return (
     <div className="shell pt-8" ref={root} onPointerDown={() => setTouched(true)} onFocus={() => setTouched(true)}>
-      <div className="vp-case" style={{ ["--vp-c" as string]: pan.color, ["--mask" as string]: `url(${BASE}/brand/gloss-mask.webp)`, ["--gloss" as string]: `url(${BASE}/brand/gloss.webp)` }}>
+      <div className="vp-case" style={{ ["--vp-c" as string]: pan.color }}>
         {/* ——— крышка с зеркалом ——— */}
         <section aria-label={L.mirror} className="vp-lid">
           <div className="vp-mirror">
             <span aria-hidden className="vp-tint" />
-            <span key={`c-${p.slug}`} aria-hidden className="vp-puff" />
             <div className="vp-view">
               <Link href={href} className="vp-photo" tabIndex={-1} aria-hidden>
                 {before ? <Photo key={before.slug} src={before.images[0]} state="old" /> : null}
-                <span key={`coat-${p.slug}`} className="vp-coat" />
                 <Photo
                   key={p.slug}
                   src={p.images[0]}

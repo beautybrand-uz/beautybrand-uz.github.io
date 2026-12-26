@@ -16,6 +16,7 @@ import { MIN_ORDERS, hitLabel, orderedText, useSales } from "@/lib/sales";
 import { PRICE_RANGES, inPrice, isPriceKey, priceRangeLabel, type PriceKey } from "@/lib/goals";
 import { useRating } from "@/lib/ratings";
 import { searchProducts } from "@/lib/search";
+import { Lines } from "./lines";
 
 const F = {
   ru: { sort: "Порядок", price: "Цена", sorts: { "": "Сначала новинки", cheap: "Дешевле", dear: "Дороже" }, sale: "Со скидкой", query: "Поиск", clear: "Сбросить" },
@@ -154,7 +155,7 @@ export function Catalog({ lang, category }: { lang: Locale; category?: Category 
 
       {list.length === 0 ? (
         <div className="mt-8 flex flex-col items-start gap-4 rounded-2xl bg-well p-6">
-          <p className="text-cocoa">{t.catalog.empty}</p>
+          <p className="text-cocoa"><Lines text={t.catalog.empty} /></p>
           <button type="button" className="btn btn-ghost" onClick={reset}>
             {t.catalog.reset}
           </button>

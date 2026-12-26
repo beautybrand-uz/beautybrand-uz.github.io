@@ -7,6 +7,7 @@ import { BRANDS, CATEGORIES, products } from "@/data/products";
 import { SocialLinks } from "./social";
 import { getDict, type Locale } from "@/lib/i18n";
 import { PHONE, STORES, TELEGRAM, telegramLink } from "@/lib/site";
+import { Lines } from "./lines";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
@@ -119,7 +120,7 @@ export function Footer({ lang }: { lang: Locale }) {
       <div className="shell grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.3fr_0.8fr_1.2fr_0.9fr]">
         <div>
           <p className="font-script text-4xl leading-none">Beautybrand</p>
-          <p className="mt-3 max-w-xs text-sm text-paper/70">{t.footer.original}</p>
+          <p className="mt-3 max-w-xs text-sm text-paper/70"><Lines text={t.footer.original} /></p>
           <div className="mt-5">
             <SocialLinks tone="dark" />
           </div>
