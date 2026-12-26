@@ -6,20 +6,21 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useCart } from "./cart";
 import { Heart } from "./heart";
 import { getDetails } from "@/data/details";
-import { PANS, panOf } from "@/data/pans";
-import { CATEGORIES, products, type Category, type ProductWithImages } from "@/data/products";
+import { panOf } from "@/data/pans";
+import { CATEGORIES, MORE_CATEGORIES, products, type Category } from "@/data/products";
 import { productHref, useExtraProducts } from "@/lib/extra-products";
 import { getDict, type Locale } from "@/lib/i18n";
-import { priceLabel } from "@/lib/price";
+import { splitLines } from "@/lib/lines";
+import { canBuy, priceLabel } from "@/lib/price";
+import { PER, byBrands, showcaseList, type ShowcaseStart, type Zone } from "@/lib/showcase";
 
 const AUTO_MS = 4200;
-const ORDER = Object.keys(PANS);
-/** Таблеток на одном слое палетки: 4 ряда по 7, на телефоне 7 рядов по 4 */
-const PER = 28;
+/** До стольких фото лунки крупные и с названиями */
+const FEW = 12;
 
 const T = {
-  ru: { palette: "Палетка товаров", mirror: "Выбранный товар", more: "Подробнее", all: "Вся палетка", allOf: (n: number) => `все ${n}`, prev: "Предыдущий слой", next: "Следующий слой", layer: "Слой" },
-  uz: { palette: "Mahsulotlar palitrasi", mirror: "Tanlangan mahsulot", more: "Batafsil", all: "Butun palitra", allOf: (n: number) => `hammasi ${n}`, prev: "Oldingi qavat", next: "Keyingi qavat", layer: "Qavat" },
+  ru: { palette: "Палетка товаров", mirror: "Выбранный товар", more: "Подробнее", all: "Вся палетка", every: "Всё", allOf: (n: number) => `все ${n}`, prev: "Предыдущий слой", next: "Следующий слой", layer: "Слой", brand: "Бренд" },
+  uz: { palette: "Mahsulotlar palitrasi", mirror: "Tanlangan mahsulot", more: "Batafsil", all: "Butun palitra", every: "Hammasi", allOf: (n: number) => `hammasi ${n}`, prev: "Oldingi qavat", next: "Keyingi qavat", layer: "Qavat", brand: "Brend" },
 } as const;
 
 /** Светлый ли цвет таблетки — от этого зависит, тёмным или светлым выдавлено название */
@@ -48,22 +49,23 @@ function Photo({ src, state, onLoad }: { src: string; state: "old" | "wait" | "n
 }
 
 /**
- * Витрина-палетка: раскрытая пудреница. В корпусе — таблетки, по одной на товар (цвет с его фото),
- * в зеркале — выбранный товар. При смене новое фото мягко проявляется поверх старого. Пока палетку не трогали, товары сменяются сами.
+ * Витрина-палетка: раскрытая пудреница. В корпусе — таблетки, по одной на бренд (цвет с фото товара),
+ * открытый бренд показывает фото своих товаров; в зеркале — выбранный товар.
+ * zone="more" — витрина сумок и техники: в лунках сразу фото, разделы их отбирают.
+ * При смене новое фото мягко проявляется поверх старого. Пока палетку не трогали, товары сменяются сами.
  * Стили — «Витрина-палетка» в globals.css.
  */
-export function Vitrina({ lang }: { lang: Locale }) {
+export function Vitrina({ lang, zone, start }: { lang: Locale; zone: Zone; start: ShowcaseStart }) {
   const t = getDict(lang);
   const L = T[lang];
   const { add, setOpen } = useCart();
   const extra = useExtraProducts();
-  const list = useMemo(() => {
-    const at = (slug: string) => (ORDER.indexOf(slug) + 1 || 999);
-    return [...[...products].sort((a, b) => at(a.slug) - at(b.slug)), ...extra].filter((p) => p.images[0]);
-  }, [extra]);
+  // пока каталог едет в браузер, показываем первый слой с сервера
+  const ready = extra.length > 0;
+  const list = useMemo(() => (ready ? showcaseList([...extra, ...products], zone) : start.list), [extra, ready, start, zone]);
 
   // прошлый товар остаётся снизу, пока поверх не проявится новый
-  const [view, setView] = useState<{ slug: string; prev: string | null }>({ slug: "dior-glow-stick-012-rosewood", prev: null });
+  const [view, setView] = useState<{ slug: string; prev: string | null }>({ slug: start.list[0]?.slug ?? "", prev: null });
   const [loaded, setLoaded] = useState<Record<string, boolean>>({});
   const { slug } = view;
   const [cat, setCat] = useState<Category | null>(null);
@@ -73,20 +75,21 @@ export function Vitrina({ lang }: { lang: Locale }) {
   const root = useRef<HTMLDivElement>(null);
   const swipe = useRef<[number, number] | null>(null);
 
-  // пока товары помещаются в палетку, таблетка — это товар, а раздел просто подсвечивается;
-  // когда их больше, таблетка — это бренд. Открытый бренд показывает фото всех своих товаров.
+  // косметика: таблетка — это бренд, открытый бренд показывает фото всех своих товаров.
+  // сумки и техника: брендов мало, поэтому сразу фото.
   const [brand, setBrand] = useState<string | null>(null);
-  const byBrand = list.length > PER;
-  const groups = useMemo(() => {
-    const m = new Map<string, ProductWithImages[]>();
-    for (const p of list) if (!byBrand || !cat || p.category === cat) m.set(p.brand, [...(m.get(p.brand) ?? []), p]);
-    return m;
-  }, [list, byBrand, cat]);
+  const byBrand = zone === "beauty";
+  const photos = !byBrand || !!brand;
+  const shownList = useMemo(() => (cat ? list.filter((p) => p.category === cat) : list), [list, cat]);
+  const groups = useMemo(() => byBrands(shownList), [shownList]);
+  const startCounts = useMemo(() => new Map(start.brands), [start]);
+  const countOf = (b: string) => (ready ? groups.get(b)?.length : startCounts.get(b)) ?? 0;
   const pool = useMemo(
-    () => (brand ? (groups.get(brand) ?? []) : byBrand ? [...groups.values()].map((g) => g[0]) : list),
-    [list, groups, brand, byBrand],
+    () => (brand ? (groups.get(brand) ?? []) : byBrand ? [...groups.values()].map((g) => g[0]) : shownList),
+    [shownList, groups, brand, byBrand],
   );
-  const pages = Math.max(1, Math.ceil(pool.length / PER));
+  const pages = Math.max(1, Math.ceil((ready || !byBrand ? pool.length : start.brands.length) / PER));
+  const allBrands = useMemo(() => [...start.brands].sort((a, b) => a[0].localeCompare(b[0])), [start]);
   const at = Math.min(page, pages - 1);
   const pans = useMemo(() => pool.slice(at * PER, (at + 1) * PER), [pool, at]);
   const open = (b: string | null) => {
@@ -101,7 +104,7 @@ export function Vitrina({ lang }: { lang: Locale }) {
 
   // сама листает, пока видна и пока не выбрали товар руками
   useEffect(() => {
-    if (touched || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (touched || pans.length < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let visible = false;
     const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
     if (root.current) io.observe(root.current);
@@ -121,11 +124,11 @@ export function Vitrina({ lang }: { lang: Locale }) {
   const pan = panOf(p);
   const before = list.find((x) => x.slug === view.prev);
   const d = getDetails(p.slug);
-  const points = d?.kind === "care" ? d.points[lang].slice(0, 3) : [];
+  const points = d?.kind === "care" ? d.points[lang].slice(0, 3) : splitLines(p.description[lang]).slice(0, 3);
   const quick = p.variants?.[0]?.label;
-  const ofBrand = groups.get(p.brand)?.length ?? 0;
+  const ofBrand = countOf(p.brand);
   const href = productHref(lang, p);
-  const cats = CATEGORIES.filter((c) => list.some((x) => x.category === c));
+  const cats = byBrand ? CATEGORIES : MORE_CATEGORIES.filter((c) => list.some((x) => x.category === c));
 
   const choose = (s: string) => {
     setTouched(true);
@@ -154,7 +157,7 @@ export function Vitrina({ lang }: { lang: Locale }) {
                 <div key={`t-${p.slug}`} className="vp-text">
                   <p className="flex items-center gap-2.5 text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-cocoa">
                     {p.brand}
-                    {!brand && ofBrand > 1 ? (
+                    {byBrand && !brand && ofBrand > 1 ? (
                       <button type="button" onClick={() => open(p.brand)} className="rounded-full border border-cocoa/35 px-2.5 py-1 text-[0.72rem] font-medium normal-case tracking-normal transition-colors hover:border-ink hover:text-ink">
                         {L.allOf(ofBrand)}
                       </button>
@@ -178,7 +181,7 @@ export function Vitrina({ lang }: { lang: Locale }) {
                   <p className="mt-1.5 font-display text-[1.05rem] font-medium text-rose-deep lg:mt-4 lg:text-[1.5rem]">{priceLabel(p, lang)}</p>
                 </div>
                 <div className="mt-2.5 flex flex-wrap items-center gap-2 lg:mt-4">
-                  {p.usd ? null : (
+                  {!canBuy(p) ? null : (
                     <button
                       type="button"
                       className={`btn btn-primary min-h-10 px-4 text-sm lg:min-h-12 lg:px-6 ${added === p.slug ? "bg-rose" : ""}`}
@@ -218,6 +221,28 @@ export function Vitrina({ lang }: { lang: Locale }) {
                   {brand} <span className="tabular-nums text-paper/60">{pool.length}</span>
                 </p>
               </>
+            ) : byBrand ? (
+              /* брендов около двухсот — нужный быстрее найти по алфавиту */
+              <select
+                aria-label={L.brand}
+                value=""
+                onChange={(e) => {
+                  setCat(null);
+                  open(e.target.value);
+                  const first = list.find((x) => x.brand === e.target.value);
+                  if (first) choose(first.slug);
+                }}
+                className="w-28 shrink-0 cursor-pointer rounded-full border border-gold/60 bg-transparent px-3 py-1.5 text-[0.8rem] text-gold transition-colors hover:border-gold"
+              >
+                <option value="" disabled>
+                  {L.brand}
+                </option>
+                {allBrands.map(([b, n]) => (
+                  <option key={b} value={b} className="bg-paper text-ink">
+                    {b} ({n})
+                  </option>
+                ))}
+              </select>
             ) : null}
             {(brand ? [] : [null, ...cats]).map((c) => (
               <button
@@ -234,14 +259,14 @@ export function Vitrina({ lang }: { lang: Locale }) {
                   cat === c ? "border-gold bg-gold text-ink" : "border-paper/20 text-paper/80 hover:border-gold hover:text-paper"
                 }`}
               >
-                {c ? t.categories[c] : L.all}
+                {c ? t.categories[c] : byBrand ? L.all : L.every}
               </button>
             ))}
           </div>
           <ul
-            key={`${at}-${brand ?? (byBrand ? cat : "")}`}
+            key={`${at}-${brand ?? cat ?? ""}`}
             className="vp-pans"
-            data-few={brand && pool.length <= 8 ? "" : undefined}
+            data-few={photos && pool.length <= FEW ? "" : undefined}
             style={touched ? { ["--wait" as string]: "0ms" } : undefined}
             onTouchStart={(e) => (swipe.current = [e.touches[0].clientX, e.touches[0].clientY])}
             onTouchEnd={(e) => {
@@ -254,9 +279,9 @@ export function Vitrina({ lang }: { lang: Locale }) {
             {pans.map((x, i) => {
               const s = panOf(x);
               const isBrand = byBrand && !brand;
-              const many = groups.get(x.brand)?.length ?? 1;
+              const many = countOf(x.brand) || 1;
               return (
-                <li key={x.slug} className={!byBrand && !brand && cat && x.category !== cat ? "vp-dim" : ""} style={{ ["--i" as string]: i }}>
+                <li key={x.slug} style={{ ["--i" as string]: i }}>
                   <button
                     type="button"
                     onClick={() => {
@@ -266,15 +291,15 @@ export function Vitrina({ lang }: { lang: Locale }) {
                     aria-pressed={isBrand ? x.brand === p.brand : x.slug === p.slug}
                     aria-label={isBrand ? `${x.brand}, ${many}` : `${x.brand} ${x.name}`}
                     title={isBrand ? x.brand : `${x.brand} ${x.name}`}
-                    data-finish={brand ? undefined : s.finish}
-                    data-photo={brand ? "" : undefined}
+                    data-finish={photos ? undefined : s.finish}
+                    data-photo={photos ? "" : undefined}
                     data-light={isLight(s.color) ? "" : undefined}
                     className="vp-pan"
                     style={{ ["--p" as string]: s.color }}
                   >
-                    {brand ? <Image src={x.images[0]} alt="" fill sizes="(min-width: 1024px) 9rem, 30vw" className="object-cover" /> : null}
-                    <span>
-                      {brand ? x.name : x.brand}
+                    {photos ? <Image src={x.images[0]} alt="" fill sizes="(min-width: 1024px) 9rem, 30vw" className="object-cover" /> : null}
+                    <span data-long={!photos && /\S{12}/.test(x.brand) ? "" : undefined}>
+                      {photos ? x.name : x.brand}
                       {isBrand && many > 1 ? <b>{many}</b> : null}
                     </span>
                   </button>

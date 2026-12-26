@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CATEGORIES, products, type Category } from "@/data/products";
+import { ALL_CATEGORIES, getProduct, products, type Category } from "@/data/products";
+import { useExtraProducts } from "@/lib/extra-products";
 import { formatPrice } from "@/lib/site";
 
 /* ——— типы (совпадают с admin-app) ——— */
@@ -27,9 +28,9 @@ const compact = (n: number) =>
   n >= 1_000_000 ? `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1).replace(".", ",")} млн` : n >= 1000 ? `${Math.round(n / 1000)} тыс` : String(n);
 const CATEGORY_RU: Record<Category, string> = {
   makeup: "Макияж", skin: "Уход за лицом", hair: "Волосы", fragrance: "Парфюм", body: "Тело", tools: "Кисти", sets: "Наборы",
+  bags: "Косметички", tech: "Техника", accessories: "Аксессуары", home: "Для дома",
 };
 const WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
-const bySlug = new Map(products.map((p) => [p.slug, p]));
 /** Время Ташкента (UTC+5) */
 const tz = (iso: string) => new Date(+new Date(iso) + 5 * 3600_000);
 const dayKey = (d: Date) => d.toISOString().slice(0, 10);
@@ -109,7 +110,7 @@ function compute(orders: AOrder[], events: AEvent[], reviews: AReview[], days: n
   const row = (slug: string) => {
     let r = rows.get(slug);
     if (!r) {
-      const p = bySlug.get(slug);
+      const p = getProduct(slug);
       r = { slug, name: p?.name ?? slug, brand: p?.brand ?? "", category: p?.category ?? "makeup", qty: 0, revenue: 0, orders: 0, views: 0, adds: 0, rating: null };
       rows.set(slug, r);
     }
@@ -126,7 +127,7 @@ function compute(orders: AOrder[], events: AEvent[], reviews: AReview[], days: n
     }
   }
   for (const e of ev) {
-    if (!bySlug.has(e.product)) continue;
+    if (!getProduct(e.product)) continue;
     const r = row(e.product);
     if (e.type === "view") r.views += 1;
     else r.adds += 1;
@@ -147,7 +148,7 @@ function compute(orders: AOrder[], events: AEvent[], reviews: AReview[], days: n
   for (const o of live) {
     const seen = new Set<Category>();
     for (const i of o.items) {
-      const c = bySlug.get(i.slug)?.category;
+      const c = getProduct(i.slug)?.category;
       if (c && !seen.has(c)) {
         cat(c).orders += 1;
         seen.add(c);
@@ -188,7 +189,7 @@ function compute(orders: AOrder[], events: AEvent[], reviews: AReview[], days: n
     daily: [...daily.entries()].map(([k, v]) => ({ key: k, value: v })),
     productRows,
     catRows: [...catRows.values()],
-    categories: CATEGORIES.map((c) => ({ label: CATEGORY_RU[c], value: catRevenue.get(c) ?? 0 })).filter((c) => c.value > 0).sort((a, b) => b.value - a.value),
+    categories: ALL_CATEGORIES.map((c) => ({ label: CATEGORY_RU[c], value: catRevenue.get(c) ?? 0 })).filter((c) => c.value > 0).sort((a, b) => b.value - a.value),
     brands: [...brandRevenue.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value).slice(0, 8),
     heat,
     pickup, delivery: live.length - pickup,
@@ -391,7 +392,9 @@ export function Analytics({ orders, events, reviews, demo }: { orders: AOrder[];
   const [all, setAll] = useState(false);
   const [catSort, setCatSort] = useState<CatSortKey>("revenue");
   const [section, setSection] = useState<Category | "all">("all");
-  const a = useMemo(() => compute(orders, events, reviews, days), [orders, events, reviews, days]);
+  const extra = useExtraProducts(); // названия и разделы товаров каталога приходят отдельно
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const a = useMemo(() => compute(orders, events, reviews, days), [orders, events, reviews, days, extra]);
   const conv = (r: ProductRow) => (r.views ? r.orders / r.views : 0);
   const rows = a.productRows
     .filter((r) => section === "all" || r.category === section)
@@ -504,7 +507,7 @@ export function Analytics({ orders, events, reviews, demo }: { orders: AOrder[];
 
       <Card title="Спрос по товарам" sub="Выберите раздел и нажмите на заголовок столбца, чтобы отсортировать. Конверсия — доля просмотров, закончившихся заказом." className="mt-3">
         <div className="mb-4 flex flex-wrap gap-1.5" role="group" aria-label="Раздел">
-          {(["all", ...CATEGORIES.filter((c) => a.catRows.some((r) => r.category === c))] as const).map((c) => (
+          {(["all", ...ALL_CATEGORIES.filter((c) => a.catRows.some((r) => r.category === c))] as const).map((c) => (
             <button key={c} type="button" aria-pressed={section === c} onClick={() => pickSection(c)} className="a-tab rounded-full border border-[var(--a-line)] px-3 py-1 text-sm text-[var(--a-muted)] hover:text-[var(--a-text)]">
               {c === "all" ? "Все разделы" : CATEGORY_RU[c]}
             </button>

@@ -48,6 +48,10 @@ const BY_CATEGORY: Record<ProductWithImages["category"], Pan> = {
   body: { color: "#d9b596", finish: "matte" },
   tools: { color: "#8f5d41", finish: "matte" },
   sets: { color: "#7a4560", finish: "shimmer" },
+  bags: { color: "#a3485c", finish: "matte" },
+  tech: { color: "#6f6470", finish: "metal" },
+  accessories: { color: "#c9a468", finish: "metal" },
+  home: { color: "#b9a48f", finish: "matte" },
 };
 
 /** У товаров из админки цвет — с фото (админка пишет его в имя файла), у загруженных раньше — по разделу */

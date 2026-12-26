@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getProduct, isCatalogSlug, registerExtra, type Category, type ProductWithImages } from "@/data/products";
+import { loadChannel } from "./channel";
 import { rest, supabaseEnabled } from "./supabase";
 
 /** Строка таблицы shop_products (supabase/products.sql) */
@@ -48,33 +49,49 @@ export function rowToProduct(r: ShopProductRow): ProductWithImages {
 
 let loading: Promise<ProductWithImages[]> | null = null;
 
-/** Товары из админки (один запрос на страницу); регистрируются, чтобы их видели корзина и карточки */
+/** Товары из админки; без базы — пусто */
+const loadRows = () =>
+  supabaseEnabled
+    ? rest<ShopProductRow[]>("shop_products?select=*&published=eq.true&order=created_at.desc").catch(() => [] as ShopProductRow[])
+    : Promise.resolve([] as ShopProductRow[]);
+
+/**
+ * Каталог канала и товары из админки (один запрос на страницу); регистрируются, чтобы их видели корзина и карточки.
+ * Сначала добавленные в админке, потом каталог канала. Правка из админки заменяет товар с тем же адресом.
+ */
 export function loadExtraProducts(): Promise<ProductWithImages[]> {
-  if (!supabaseEnabled) return Promise.resolve([]);
-  if (!loading) {
-    loading = rest<ShopProductRow[]>("shop_products?select=*&published=eq.true&order=created_at.desc")
-      .then((rows) => {
-        const list = rows.filter((r) => !r.boutique).map(rowToProduct);
-        registerExtra(list);
-        // правки товаров каталога уже применены к ним; новыми товарами считаем только остальные
-        return list.filter((p) => !isCatalogSlug(p.slug));
-      })
-      .catch(() => []);
-  }
+  loading ??= Promise.all([loadChannel(), loadRows()]).then(([channel, rows]) => {
+    if (!channel.length) loading = null; // каталог не пришёл — в следующий раз спросим снова
+    const own = new Map(rows.filter((r) => !r.boutique).map((r) => [r.slug, rowToProduct(r)]));
+    const list = channel.map((p) => {
+      const e = own.get(p.slug);
+      if (!e) return p;
+      own.delete(p.slug);
+      return { ...p, ...e, images: e.images.length ? e.images : p.images, post: p.post };
+    });
+    registerExtra([...own.values(), ...list]);
+    // правки товаров каталога уже применены к ним; новыми товарами считаем только остальные
+    return [...[...own.values()].filter((p) => !isCatalogSlug(p.slug)), ...list];
+  });
   return loading;
 }
 
-export function useExtraProducts() {
-  const [list, setList] = useState<ProductWithImages[]>([]);
+const EMPTY: { list: ProductWithImages[]; done: boolean } = { list: [], done: false };
+
+/** Список и признак, что ответ уже пришёл (даже если он пустой) */
+export function useExtraState() {
+  const [state, setState] = useState(EMPTY);
   useEffect(() => {
     let alive = true;
-    loadExtraProducts().then((l) => alive && setList(l));
+    loadExtraProducts().then((list) => alive && setState({ list, done: true }));
     return () => {
       alive = false;
     };
   }, []);
-  return list;
+  return state;
 }
+
+export const useExtraProducts = () => useExtraState().list;
 
 /** Товар с учётом правок из админки: компонент перерисуется, когда правки загрузятся */
 export function useLiveProduct(slug: string) {

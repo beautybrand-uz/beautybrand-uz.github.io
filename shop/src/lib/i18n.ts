@@ -175,6 +175,10 @@ const ru: Dict = {
     body: "Баттеры и уход за телом",
     tools: "Кисти для лица и глаз",
     sets: "Подарочные наборы и адвент-календари",
+    bags: "Косметички, клатчи и кейсы Dior, Chanel, YSL и других домов",
+    tech: "Стайлеры, фены и приборы для ухода за лицом",
+    accessories: "Украшения, часы и очки",
+    home: "Свечи и ароматы для дома",
   },
   promo: { title: "Что вы ищете?", cta: "Смотреть", sale: "Скидка", allSection: "Все разделы" },
   home: {
@@ -201,6 +205,10 @@ const ru: Dict = {
     body: "Тело",
     tools: "Кисти",
     sets: "Наборы",
+    bags: "Косметички",
+    tech: "Техника",
+    accessories: "Аксессуары",
+    home: "Для дома",
   },
   product: {
     back: "Каталог",
@@ -344,6 +352,10 @@ const uz: Dict = {
     body: "Tana uchun batterlar va parvarish",
     tools: "Yuz va ko‘z uchun cho‘tkalar",
     sets: "Sovg‘a to‘plamlari va advent-kalendarlar",
+    bags: "Dior, Chanel, YSL va boshqa brendlarning kosmetichka, klatch va keyslari",
+    tech: "Staylerlar, fenlar va yuz parvarishi qurilmalari",
+    accessories: "Taqinchoqlar, soatlar va ko‘zoynaklar",
+    home: "Uy uchun shamlar va xushbo‘ylar",
   },
   promo: { title: "Nima qidiryapsiz?", cta: "Ko‘rish", sale: "Chegirma", allSection: "Barcha bo‘limlar" },
   home: {
@@ -370,6 +382,10 @@ const uz: Dict = {
     body: "Tana",
     tools: "Cho‘tkalar",
     sets: "To‘plamlar",
+    bags: "Kosmetichkalar",
+    tech: "Texnika",
+    accessories: "Aksessuarlar",
+    home: "Uy uchun",
   },
   product: {
     back: "Katalog",

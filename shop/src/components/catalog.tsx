@@ -1,29 +1,31 @@
 "use client";
 
 import Image from "next/image";
-import { priceLabel } from "@/lib/price";
+import { canBuy, priceLabel } from "@/lib/price";
 import { Tilt } from "./tilt";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useCart } from "./cart";
 import { Heart } from "./heart";
-import { CATEGORIES, products, type Category, type ProductWithImages } from "@/data/products";
+import { ALL_CATEGORIES, products, type Category, type ProductWithImages } from "@/data/products";
+import type { CatalogStart } from "@/data/totals";
 import { getDict, type Locale } from "@/lib/i18n";
 import { formatPrice } from "@/lib/site";
-import { productHref, useExtraProducts } from "@/lib/extra-products";
+import { productHref, useExtraProducts, useExtraState } from "@/lib/extra-products";
 import { MIN_ORDERS, hitLabel, orderedText, useSales } from "@/lib/sales";
 import { PRICE_RANGES, inPrice, isPriceKey, priceRangeLabel, type PriceKey } from "@/lib/goals";
 import { useRating } from "@/lib/ratings";
 import { searchProducts } from "@/lib/search";
+import { newestFirst } from "@/lib/showcase";
 import { Lines } from "./lines";
 
 const F = {
-  ru: { sort: "Порядок", price: "Цена", sorts: { "": "Сначала новинки", cheap: "Дешевле", dear: "Дороже" }, sale: "Со скидкой", query: "Поиск", clear: "Сбросить", more: "Показать ещё" },
-  uz: { sort: "Tartib", price: "Narx", sorts: { "": "Avval yangilar", cheap: "Arzonroq", dear: "Qimmatroq" }, sale: "Chegirmada", query: "Qidiruv", clear: "Tozalash", more: "Yana ko‘rsatish" },
+  ru: { sort: "Порядок", price: "Цена", sorts: { "": "Сначала новинки", cheap: "Дешевле", dear: "Дороже" }, sale: "Со скидкой", query: "Поиск", clear: "Сбросить", more: "Показать ещё", wait: "Загружаем…" },
+  uz: { sort: "Tartib", price: "Narx", sorts: { "": "Avval yangilar", cheap: "Arzonroq", dear: "Qimmatroq" }, sale: "Chegirmada", query: "Qidiruv", clear: "Tozalash", more: "Yana ko‘rsatish", wait: "Yuklanmoqda…" },
 } as const;
 type Sort = "" | "cheap" | "dear";
-/** Карточек за раз: делится на 2, 3, 4 и 6 колонок */
+/** Карточек за раз: делится на 2, 3, 4 и 6 колонок (столько же готовит сервер — CATALOG_STEP) */
 const STEP = 48;
 type Filters = { cat: Category | "all"; brand: string; price: PriceKey; sort: Sort; sale: boolean; q: string };
 const NONE: Filters = { cat: "all", brand: "", price: "", sort: "", sale: false, q: "" };
@@ -33,7 +35,7 @@ function parse(params: URLSearchParams): Filters {
   const price = params.get("price");
   const sort = params.get("sort");
   return {
-    cat: CATEGORIES.find((c) => c === cat) ?? "all",
+    cat: ALL_CATEGORIES.find((c) => c === cat) ?? "all",
     brand: params.get("brand") ?? "",
     price: isPriceKey(price) ? price : "",
     sort: sort === "cheap" || sort === "dear" ? sort : "",
@@ -49,8 +51,11 @@ function UrlFilters({ onChange }: { onChange: (f: Filters) => void }) {
   return null;
 }
 
-/** `category` — страница раздела: категория зафиксирована, чипы категорий скрыты */
-export function Catalog({ lang, category }: { lang: Locale; category?: Category }) {
+/**
+ * `category` — страница раздела: категория зафиксирована, чипы категорий скрыты.
+ * `start` — первые карточки и числа с сервера: видны сразу, пока в браузер едет весь каталог.
+ */
+export function Catalog({ lang, category, start }: { lang: Locale; category?: Category; start: CatalogStart }) {
   const t = getDict(lang);
   const f = F[lang];
   const [filters, setFilters] = useState<Filters>(NONE);
@@ -73,13 +78,17 @@ export function Catalog({ lang, category }: { lang: Locale; category?: Category 
     window.history.replaceState(null, "", url.size ? `?${url}` : window.location.pathname);
   };
 
-  const extra = useExtraProducts();
-  const all = useMemo(() => [...extra, ...products], [extra]);
+  const { list: extra, done } = useExtraState();
+  const ready = extra.length > 0;
+  const all = useMemo(
+    () => (ready ? newestFirst([...extra, ...products]) : start.list),
+    [extra, ready, start],
+  );
   const counts = useMemo(() => {
-    const m = new Map<Category, number>();
-    for (const p of all) m.set(p.category, (m.get(p.category) ?? 0) + 1);
-    return m;
-  }, [all]);
+    const m: Partial<Record<Category, number>> = {};
+    for (const p of all) m[p.category] = (m[p.category] ?? 0) + 1;
+    return ready ? m : start.counts;
+  }, [all, ready, start]);
   const brands = useMemo(
     () => [...new Set(all.filter((p) => !category || p.category === category).map((p) => p.brand))].sort((a, b) => a.localeCompare(b)),
     [all, category],
@@ -92,11 +101,13 @@ export function Catalog({ lang, category }: { lang: Locale; category?: Category 
     );
     if (!sort) return found;
     const dir = sort === "cheap" ? 1 : -1;
-    // товары с ценой в долларах («под заказ») — в конце
-    return [...found].sort((a, b) => Number(!!a.usd) - Number(!!b.usd) || (a.price - b.price) * dir);
+    // товары с ценой в долларах («под заказ») и без цены — в конце
+    return [...found].sort((a, b) => Number(!canBuy(a)) - Number(!canBuy(b)) || (a.price - b.price) * dir);
   }, [all, cat, brand, price, sale, sort, q]);
 
   const active = !!(brand || price || sale || q || (!category && cat !== "all"));
+  // фильтр уже выбран, а весь каталог ещё едет: не показываем «ничего не нашлось»
+  const pending = !done && (active || !!sort);
   const reset = () => change({ ...NONE, sort });
 
   return (
@@ -108,11 +119,11 @@ export function Catalog({ lang, category }: { lang: Locale; category?: Category 
         {category ? null : (
           <div className="-mx-[var(--gutter)] mb-2.5 flex gap-2 overflow-x-auto px-[var(--gutter)] [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
             <Chip active={cat === "all"} onClick={() => change({ cat: "all" })}>
-              {t.catalog.all} <span className="opacity-60">{all.length}</span>
+              {t.catalog.all} <span className="opacity-60">{ready ? all.length : start.total}</span>
             </Chip>
-            {CATEGORIES.filter((c) => counts.get(c)).map((c) => (
+            {ALL_CATEGORIES.filter((c) => counts[c]).map((c) => (
               <Chip key={c} active={cat === c} onClick={() => change({ cat: c })}>
-                {t.categories[c]} <span className="opacity-60">{counts.get(c)}</span>
+                {t.categories[c]} <span className="opacity-60">{counts[c]}</span>
               </Chip>
             ))}
           </div>
@@ -144,7 +155,7 @@ export function Catalog({ lang, category }: { lang: Locale; category?: Category 
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-cocoa">
-        <p aria-live="polite">{t.catalog.found(list.length)}</p>
+        <p aria-live="polite">{pending ? f.wait : t.catalog.found(ready ? list.length : start.total)}</p>
         {q ? (
           <p className="md:hidden">
             {f.query}: «{q}»
@@ -157,7 +168,9 @@ export function Catalog({ lang, category }: { lang: Locale; category?: Category 
         ) : null}
       </div>
 
-      {list.length === 0 ? (
+      {pending ? (
+        <div className="min-h-[60vh]" aria-busy="true" />
+      ) : list.length === 0 ? (
         <div className="mt-8 flex flex-col items-start gap-4 rounded-2xl bg-well p-6">
           <p className="text-cocoa"><Lines text={t.catalog.empty} /></p>
           <button type="button" className="btn btn-ghost" onClick={reset}>
@@ -263,7 +276,7 @@ export function ProductCard({ p, lang, priority }: { p: ProductWithImages; lang:
       </Tilt>
       <Heart slug={p.slug} name={p.name} lang={lang} className="absolute right-2 top-2 z-[2]" />
       <div className="absolute bottom-2.5 right-2.5 z-[2]">
-          {p.usd ? (
+          {!canBuy(p) ? (
             <Link
               href={href}
               className="relative grid size-10 shrink-0 place-items-center rounded-full bg-paper text-ink shadow-sm transition-colors hover:bg-ink hover:text-paper"

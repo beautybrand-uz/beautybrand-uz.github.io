@@ -3,12 +3,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Catalog } from "@/components/catalog";
-import { CATEGORIES, products, type Category } from "@/data/products";
+import { ALL_CATEGORIES, type Category } from "@/data/products";
+import { catalogStart, usedCategories as used } from "@/data/totals";
 import { LOCALES, getDict, isLocale } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
 
-const isCategory = (c: string): c is Category => (CATEGORIES as string[]).includes(c);
-const used = CATEGORIES.filter((c) => products.some((p) => p.category === c));
+const isCategory = (c: string): c is Category => (ALL_CATEGORIES as string[]).includes(c);
 
 export function generateStaticParams() {
   return LOCALES.flatMap((lang) => used.map((category) => ({ lang, category })));
@@ -60,7 +60,7 @@ export default async function CategoryPage({ params }: PageProps<"/[lang]/c/[cat
       </nav>
 
       <div className="mt-2">
-        <Catalog lang={lang} category={category} />
+        <Catalog lang={lang} category={category} start={catalogStart(48, category)} />
       </div>
     </div>
   );

@@ -3,7 +3,9 @@ import { CartButton, FavoritesLink, LangSwitch } from "./header-client";
 import { MobileMenu } from "./mobile-menu";
 import { NavLinks } from "./nav-links";
 import { SearchButton } from "./search";
-import { BRANDS, CATEGORIES, products } from "@/data/products";
+import { SHOWCASE } from "./showcase-page";
+import { MORE_CATEGORIES } from "@/data/products";
+import { brandCounts, countOf, usedCategories } from "@/data/totals";
 import { SocialLinks } from "./social";
 import { getDict, type Locale } from "@/lib/i18n";
 import { PHONE, STORES, TELEGRAM, telegramLink } from "@/lib/site";
@@ -30,16 +32,19 @@ export function Header({ lang }: { lang: Locale }) {
   const navItems = [
     { href: `/${lang}/catalog`, label: t.nav.catalog, swatch: "gold" as const, match: "/catalog", menu: true },
     { href: `/${lang}/vitrina`, label: t.nav.shelf, swatch: "blush-pink" as const, match: "/vitrina" },
+    { href: `/${lang}/accessories`, label: SHOWCASE[lang].more.tab, swatch: "gold" as const, match: "/accessories" },
     { href: `/${lang}#stores`, label: t.nav.stores, swatch: "peach" as const },
     { href: `/${lang}/faq`, label: lang === "ru" ? "Вопросы" : "Savollar", swatch: "rose" as const, match: "/faq", wide: true },
   ];
-  const sections = CATEGORIES.filter((c) => products.some((p) => p.category === c)).map((c) => ({
-    id: c,
+  // косметика — по разделам, сумки и техника — одной плиткой со своей витриной
+  const sections = usedCategories.filter((c) => !MORE_CATEGORIES.includes(c)).map((c) => ({
+    id: c as string,
     href: `/${lang}/c/${c}`,
     label: t.categories[c],
-    count: t.catalog.found(products.filter((p) => p.category === c).length),
+    count: t.catalog.found(countOf(c)),
   }));
-  const brandLinks = BRANDS.map((b) => ({ href: `/${lang}/catalog?brand=${encodeURIComponent(b)}`, label: b }));
+  sections.push({ id: "bags", href: `/${lang}/accessories`, label: SHOWCASE[lang].more.tab, count: t.catalog.found(MORE_CATEGORIES.reduce((n, c) => n + countOf(c), 0)) });
+  const brandLinks = brandCounts.slice(0, 28).map(([b]) => b).sort((a, b) => a.localeCompare(b)).map((b) => ({ href: `/${lang}/catalog?brand=${encodeURIComponent(b)}`, label: b }));
   return (
     <>
       {/* лента сверху — уезжает при прокрутке, шапка остаётся */}

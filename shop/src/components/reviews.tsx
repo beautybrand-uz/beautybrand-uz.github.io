@@ -4,6 +4,7 @@ import { Swatch } from "@/components/swatch";
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { getProduct } from "@/data/products";
+import { productHref, useExtraProducts } from "@/lib/extra-products";
 import { getDict, type Locale } from "@/lib/i18n";
 import { fetchReviews, reviewsEnabled, submitReview, type Review } from "@/lib/reviews";
 import { TELEGRAM, telegramLink } from "@/lib/site";
@@ -251,6 +252,7 @@ export function ProductReviews({ slug, productName, lang }: { slug: string; prod
 export function ReviewsFeed({ lang }: { lang: Locale }) {
   const t = getDict(lang).reviews;
   const [live, setLive] = useState<Review[]>([]);
+  useExtraProducts(); // названия товаров узнаём, когда придёт каталог
   useEffect(() => {
     fetchReviews(undefined, 12).then(setLive).catch(() => setLive([]));
   }, []);
@@ -279,7 +281,7 @@ export function ReviewsFeed({ lang }: { lang: Locale }) {
                     <p className="mt-3 line-clamp-5 leading-relaxed">{r.text}</p>
                     <p className="mt-4 text-sm font-semibold">{r.name}</p>
                     {p ? (
-                      <Link href={`/${lang}/p/${p.slug}`} tabIndex={copy ? -1 : undefined} className="text-xs text-cocoa hover:text-ink">
+                      <Link href={productHref(lang, p)} tabIndex={copy ? -1 : undefined} className="text-xs text-cocoa hover:text-ink">
                         {p.brand} {p.name}
                       </Link>
                     ) : null}

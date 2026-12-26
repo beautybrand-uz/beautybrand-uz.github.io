@@ -5,11 +5,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TelegramIcon } from "./cart-drawer";
-import { BRANDS, CATEGORIES, products } from "@/data/products";
+import { ALL_CATEGORIES, products } from "@/data/products";
 import { productHref, useExtraProducts } from "@/lib/extra-products";
 import { getDict, type Locale } from "@/lib/i18n";
 import { priceLabel } from "@/lib/price";
 import { searchProducts } from "@/lib/search";
+import { byBrands } from "@/lib/showcase";
 import { setSearchOpen, useSearchOpen } from "@/lib/search-ui";
 import { TELEGRAM, telegramLink } from "@/lib/site";
 import { Lines } from "./lines";
@@ -70,6 +71,12 @@ export function SearchDialog({ lang }: { lang: Locale }) {
   const [q, setQ] = useState("");
   const extra = useExtraProducts();
   const found = useMemo(() => (q.trim() ? searchProducts([...extra, ...products], q) : []), [q, extra]);
+
+  // самые большие бренды, по алфавиту
+  const brands = useMemo(
+    () => [...byBrands([...extra, ...products])].slice(0, 36).map(([b]) => b).sort((a, b) => a.localeCompare(b)),
+    [extra],
+  );
 
   useEffect(() => {
     const el = ref.current;
@@ -170,7 +177,7 @@ export function SearchDialog({ lang }: { lang: Locale }) {
               <div>
                 <p className="text-sm font-semibold">{t.sections}</p>
                 <ul className="mt-3 flex flex-wrap gap-2">
-                  {CATEGORIES.filter((c) => products.some((p) => p.category === c)).map((c) => (
+                  {ALL_CATEGORIES.map((c) => (
                     <li key={c}>
                       <Link href={`/${lang}/c/${c}`} onClick={close} className={`block ${chip}`}>
                         {d.categories[c]}
@@ -182,7 +189,7 @@ export function SearchDialog({ lang }: { lang: Locale }) {
               <div>
                 <p className="text-sm font-semibold">{t.brands}</p>
                 <ul className="mt-3 flex flex-wrap gap-2">
-                  {BRANDS.map((b) => (
+                  {brands.map((b) => (
                     <li key={b}>
                       <button type="button" onClick={() => setQ(b)} className={chip}>
                         {b}

@@ -1,6 +1,7 @@
 import images from "./images.json";
 
-export type Category = "makeup" | "skin" | "hair" | "fragrance" | "body" | "tools" | "sets";
+/** Косметика — основная витрина; bags, tech, accessories и home — отдельная витрина «Сумки и техника» */
+export type Category = "makeup" | "skin" | "hair" | "fragrance" | "body" | "tools" | "sets" | "bags" | "tech" | "accessories" | "home";
 
 export type Variant = { label: string; price: number };
 
@@ -9,7 +10,7 @@ export type Product = {
   brand: string;
   name: string;
   category: Category;
-  /** Цена в сумах. Для товаров с вариантами — цена первого варианта. */
+  /** Цена в сумах. Для товаров с вариантами — цена первого варианта. 0 без usd — цена по запросу. */
   price: number;
   oldPrice?: number;
   variants?: Variant[];
@@ -24,11 +25,16 @@ export type Product = {
   channel?: string;
   /** Флаконы под заказ — цена в долларах, заказ через Telegram (не через корзину) */
   usd?: { label: string; usd: number }[];
+  /** Вид товара из каталога канала (lipstick, serum…) — для подбора и похожих */
+  kind?: string;
   /** Флакон под заказ к товару на распив, например «100 ml — 250 $» */
   bottle?: string;
 };
 
 export const CATEGORIES: Category[] = ["makeup", "skin", "hair", "fragrance", "body", "tools", "sets"];
+/** Не косметика: у этих разделов своя витрина */
+export const MORE_CATEGORIES: Category[] = ["bags", "tech", "accessories", "home"];
+export const ALL_CATEGORIES: Category[] = [...CATEGORIES, ...MORE_CATEGORIES];
 
 const data: Product[] = [
   {

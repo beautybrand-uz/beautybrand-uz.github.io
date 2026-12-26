@@ -760,7 +760,6 @@ body {
   background: #170d0a;
   box-shadow: 0 0 0 1.5px #0f0806, 0 0 0 2.5px rgba(207, 174, 120, 0.25), inset 0 4px 8px rgba(0, 0, 0, 0.6);
 }
-.vp-pans .vp-dim { animation: none; opacity: 0.22; filter: saturate(0.4); }
 .vp-pan {
   --ink-press: rgba(255, 255, 255, 0.72);
   --ink-edge: rgba(0, 0, 0, 0.35);
@@ -859,6 +858,9 @@ body {
 @media (min-width: 1280px) and (max-width: 1439px) {
   .vp-pan > span { font-size: 0.5rem; letter-spacing: 0.02em; padding: 0; }
 }
+
+/* слова от 12 букв: «Professionnel» — мельче, чтобы не рвались */
+.vp-pan > span[data-long] { font-size: 0.42rem; letter-spacing: 0; padding: 0; }
 
 /* Сердце «в избранное» */
 @keyframes heart-pop { 0% { transform: scale(0.5); } 60% { transform: scale(1.25); } 100% { transform: none; } }

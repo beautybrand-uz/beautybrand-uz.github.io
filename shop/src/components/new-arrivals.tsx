@@ -4,13 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { getDetails } from "@/data/details";
-import { products } from "@/data/products";
+import type { ProductWithImages } from "@/data/products";
+import { productHref } from "@/lib/extra-products";
 import type { Locale } from "@/lib/i18n";
 import { priceLabel } from "@/lib/price";
 import { Tilt } from "./tilt";
 import { Lines } from "./lines";
-
-const COUNT = 5;
 
 const T = {
   ru: { title: "Новинки недели", lead: "Только что приехали в магазин", buy: "Смотреть и заказать", next: "Следующая новинка", prev: "Предыдущая новинка", show: "Показать" },
@@ -22,12 +21,8 @@ const T = {
  * Фото — колода карт (следующие выглядывают сзади), смена сама каждые 6 с;
  * полоска на миниатюре — таймер, при наведении он замирает. При «уменьшить движение» — без автосмены.
  */
-export function NewArrivals({ lang }: { lang: Locale }) {
+export function NewArrivals({ lang, list }: { lang: Locale; list: ProductWithImages[] }) {
   const t = T[lang];
-  const list = products
-    .filter((p) => !p.channel && p.images[0])
-    .sort((a, b) => b.post - a.post)
-    .slice(0, COUNT);
   const [i, setI] = useState(0);
   if (!list.length) return null;
   const n = list.length;
@@ -92,7 +87,7 @@ export function NewArrivals({ lang }: { lang: Locale }) {
             })}
             <Link
               key={p.slug}
-              href={`/${lang}/p/${p.slug}`}
+              href={productHref(lang, p)}
               className="na-front card-3d group absolute inset-0 block overflow-hidden rounded-[1.6rem] bg-white shadow-[0_34px_60px_-30px_rgba(42,26,21,0.7)]"
             >
               <Image
@@ -131,7 +126,7 @@ export function NewArrivals({ lang }: { lang: Locale }) {
             ) : null}
             <div className="rise mt-5 flex flex-wrap items-center gap-x-5 gap-y-3" style={{ animationDelay: "380ms" }}>
               <span className="font-display text-[1.5rem] font-medium text-rose-deep">{priceLabel(p, lang)}</span>
-              <Link href={`/${lang}/p/${p.slug}`} className="btn btn-primary">
+              <Link href={productHref(lang, p)} className="btn btn-primary">
                 {t.buy}
               </Link>
             </div>

@@ -3,9 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import Image from "next/image";
 import Link from "next/link";
-import { CATEGORIES, products, type Category } from "@/data/products";
+import { MORE_CATEGORIES, products, type Category } from "@/data/products";
+import { countOf } from "@/data/totals";
 import { getDict, type Locale } from "@/lib/i18n";
 import { formatPrice } from "@/lib/site";
+import { SHOWCASE } from "@/components/showcase-page";
 import { Tilt } from "@/components/tilt";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -17,11 +19,10 @@ function bannerFor(c: Category) {
 }
 
 // Запасной вариант, пока картинки нет, — фото товара, которое лучше всего показывает раздел
-const COVER: Record<Category, string> = {
+const COVER: Partial<Record<Category, string>> = {
   makeup: "dior-backstage-glow-maximizer-007",
   skin: "dior-hydra-life-fresh-sorbet-creme",
   hair: "kerastase-genesis-cure",
-  fragrance: "",
   body: "bath-body-works-shimmer-body-butter",
   tools: "makeup-by-mario-brush-set",
   sets: "charlotte-tilbury-hollywood-beauty-wonderland",
@@ -33,15 +34,16 @@ const FOCUS: Partial<Record<Category, string>> = {
   skin: "object-[center_35%]",
 };
 
-// Размер плитки в сетке: макияж — главный, уход за лицом — широкий
+// Порядок и размер плиток: макияж — главный, уход и парфюм — широкие, ряды заполняются без пустот
+const TILES: Category[] = ["makeup", "skin", "fragrance", "hair", "body", "tools", "sets"];
 const SPAN: Partial<Record<Category, string>> = {
   makeup: "col-span-2 row-span-2",
   skin: "md:col-span-2",
+  fragrance: "md:col-span-2",
 };
 
 export function CategoryPromos({ lang }: { lang: Locale }) {
   const t = getDict(lang);
-  const count = (c: Category) => products.filter((p) => p.category === c).length;
   const sale = products.find((p) => p.oldPrice);
 
   return (
@@ -52,7 +54,7 @@ export function CategoryPromos({ lang }: { lang: Locale }) {
         {t.promo.title}
       </h2>
       <div className="grid auto-rows-[11rem] grid-cols-2 gap-3 sm:auto-rows-[13rem] md:grid-cols-4 md:gap-4 xl:auto-rows-[16rem]">
-        {CATEGORIES.filter((c) => count(c) > 0).map((c) => {
+        {TILES.filter((c) => countOf(c) > 0).map((c) => {
           const cover = bannerFor(c) ?? products.find((p) => p.slug === COVER[c])?.images[0];
           const big = c === "makeup";
           return (
@@ -83,7 +85,7 @@ export function CategoryPromos({ lang }: { lang: Locale }) {
                   <span className={`mt-1 block text-paper/80 ${big ? "text-sm sm:text-base" : "hidden text-sm sm:block"}`}>
                     {t.categoryLead[c]}
                   </span>
-                  <span className="mt-1.5 block text-xs text-paper/70">{t.catalog.found(count(c))}</span>
+                  <span className="mt-1.5 block text-xs text-paper/70">{t.catalog.found(countOf(c))}</span>
                 </span>
                 <span
                   className={`hidden shrink-0 items-center rounded-full bg-paper px-4 py-2 text-sm font-semibold text-ink transition-colors group-hover:bg-rose group-hover:text-white sm:inline-flex ${
@@ -97,6 +99,24 @@ export function CategoryPromos({ lang }: { lang: Locale }) {
             </Tilt>
           );
         })}
+
+        {/* сумки, техника, аксессуары — своя витрина */}
+        <Tilt className={sale?.oldPrice ? "md:col-span-2" : "col-span-2 md:col-span-4"} max={7} radius="1rem">
+          <Link href={`/${lang}/accessories`} className="card-3d group relative flex h-full overflow-hidden rounded-2xl bg-well">
+            <Image
+              src={`${BASE}/brand/categories/bags.webp`}
+              alt=""
+              fill
+              sizes="(min-width: 768px) 50vw, 100vw"
+              className="object-cover object-[center_60%] transition-transform duration-700 group-hover:scale-[1.05]"
+            />
+            <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(42,26,21,0)_25%,rgba(42,26,21,0.55)_60%,rgba(42,26,21,0.9)_100%)]" />
+            <span className="relative mt-auto block p-4 text-paper sm:p-5">
+              <span className="block font-display text-lg font-medium leading-tight tracking-[-0.01em] sm:text-xl">{SHOWCASE[lang].more.title}</span>
+              <span className="mt-1.5 block text-xs text-paper/70">{t.catalog.found(MORE_CATEGORIES.reduce((n, c) => n + countOf(c), 0))}</span>
+            </span>
+          </Link>
+        </Tilt>
 
         {sale?.oldPrice ? (
           <Tilt className="md:col-span-2" max={7} radius="1rem">

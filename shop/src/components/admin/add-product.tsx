@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BRANDS, CATEGORIES, products, type Category } from "@/data/products";
+import { ALL_CATEGORIES, BRANDS, getProduct, products, type Category } from "@/data/products";
 import type { ShopProductRow } from "@/lib/extra-products";
 import { dominantColor } from "@/lib/photo-color";
 import { formatPrice } from "@/lib/site";
@@ -11,6 +11,7 @@ import { StaffBadge, useMe } from "./staff";
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const CATEGORY_RU: Record<Category, string> = {
   makeup: "Макияж", skin: "Уход за лицом", hair: "Волосы", fragrance: "Парфюм", body: "Тело", tools: "Кисти", sets: "Наборы",
+  bags: "Косметички", tech: "Техника", accessories: "Аксессуары", home: "Для дома",
 };
 
 /* ——— адрес товара из бренда и названия (латиница) ——— */
@@ -126,7 +127,7 @@ export function AddProduct({ token, demo, edit }: { token?: string; demo: boolea
   const [mine, setMine] = useState<ShopProductRow[]>([]);
 
   const slug = edit ? edit.slug : slugify(`${brand} ${name}`);
-  const taken = !edit && (products.some((p) => p.slug === slug) || mine.some((p) => p.slug === slug));
+  const taken = !edit && (!!getProduct(slug) || mine.some((p) => p.slug === slug));
 
   const loadMine = useCallback(async () => {
     if (demo || !token) return;
@@ -337,7 +338,7 @@ export function AddProduct({ token, demo, edit }: { token?: string; demo: boolea
             <div className="grid gap-4 sm:grid-cols-2">
               <Field id="ap-cat" label="Раздел" hint="Где товар будет на сайте: «Макияж», «Уход за лицом» и т. д.">
                 <select id="ap-cat" className="a-input" value={category} onChange={(e) => setCategory(e.target.value as Category)}>
-                  {CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_RU[c]}</option>)}
+                  {ALL_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_RU[c]}</option>)}
                 </select>
               </Field>
             </div>

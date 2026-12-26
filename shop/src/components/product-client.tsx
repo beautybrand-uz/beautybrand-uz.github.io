@@ -9,6 +9,7 @@ import { useLiveProduct } from "@/lib/extra-products";
 import { recent } from "@/lib/saved";
 import { track } from "@/lib/track";
 import { getDict, type Locale } from "@/lib/i18n";
+import { askPrice } from "@/lib/price";
 import { TELEGRAM, formatPrice, telegramLink } from "@/lib/site";
 import { Lines } from "./lines";
 
@@ -95,7 +96,9 @@ export function BuyBox({ slug, lang }: { slug: string; lang: Locale }) {
   const [variant, setVariant] = useState(options?.[0]?.label);
   const [added, setAdded] = useState(false);
   const price = options?.find((v) => v.label === variant)?.price ?? p.price;
-  const priceText = isUsd ? `${price} $` : formatPrice(price, t.currency);
+  const priceText = isUsd ? `${price} $` : price ? formatPrice(price, t.currency) : askPrice[lang];
+  // без цены заказать нельзя — можно спросить у менеджера
+  const byOrder = isUsd || !price;
   const fullName = `${p.brand} ${p.name}${variant ? ` (${variant})` : ""}`;
 
   return (
@@ -140,15 +143,15 @@ export function BuyBox({ slug, lang }: { slug: string; lang: Locale }) {
       ) : null}
 
       <div ref={actions} className="mt-7 flex flex-col gap-2.5 sm:flex-row">
-        {isUsd ? (
+        {byOrder ? (
           <a
-            href={telegramLink(TELEGRAM.manager, t.product.orderText(fullName, priceText))}
+            href={telegramLink(TELEGRAM.manager, isUsd ? t.product.orderText(fullName, priceText) : t.product.askText(fullName))}
             target="_blank"
             rel="noopener"
             className="btn btn-primary flex-1"
           >
             <TelegramIcon />
-            {t.product.order}
+            {isUsd ? t.product.order : t.product.ask}
           </a>
         ) : added ? (
           <button type="button" className="btn btn-primary flex-1 bg-rose" onClick={() => setOpen(true)}>
@@ -169,7 +172,7 @@ export function BuyBox({ slug, lang }: { slug: string; lang: Locale }) {
             {t.product.add}
           </button>
         )}
-        {isUsd ? null : (
+        {byOrder ? null : (
         <a
           href={telegramLink(TELEGRAM.manager, t.product.askText(fullName))}
           target="_blank"
@@ -191,9 +194,9 @@ export function BuyBox({ slug, lang }: { slug: string; lang: Locale }) {
             </span>
             <span className="block text-lg font-semibold leading-tight text-rose-deep">{priceText}</span>
           </span>
-          {isUsd ? (
-            <a href={telegramLink(TELEGRAM.manager, t.product.orderText(fullName, priceText))} target="_blank" rel="noopener" className="btn btn-primary px-5">
-              {t.product.order}
+          {byOrder ? (
+            <a href={telegramLink(TELEGRAM.manager, isUsd ? t.product.orderText(fullName, priceText) : t.product.askText(fullName))} target="_blank" rel="noopener" className="btn btn-primary px-5">
+              {isUsd ? t.product.order : t.product.ask}
             </a>
           ) : (
             <button

@@ -12,7 +12,7 @@ import { StoreCompacts, StoreHours } from "@/components/stores";
 import { SocialLinks } from "@/components/social";
 import { Reveal } from "@/components/reveal";
 import { ReviewsFeed } from "@/components/reviews";
-import { BRANDS } from "@/data/products";
+import { brandCounts, newest } from "@/data/totals";
 import { getDict, isLocale } from "@/lib/i18n";
 import { PHONE, SITE_URL, STORES, TELEGRAM, telegramLink } from "@/lib/site";
 import { Lines } from "@/components/lines";
@@ -64,7 +64,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           {/* о компании — три факта вместо кнопок */}
           <dl className="rise relative isolate mt-9 grid max-w-[40rem] grid-cols-3 gap-4 pt-8 sm:gap-6" style={{ animationDelay: "180ms" }}>
             <Swatch name="brow-brown" priority className="-left-1 top-0 h-[1.1rem] w-[min(100%,34rem)] max-w-none opacity-75" />
-            {t.hero.stats(BRANDS.length).map(([value, label], i) => (
+            {t.hero.stats(brandCounts.length).map(([value, label], i) => (
               <div key={label} className={`min-w-0 ${i ? "border-l border-line pl-4 sm:pl-6" : ""}`}>
                 <dt className="sr-only">{label}</dt>
                 <dd className="font-display text-[1.7rem] font-medium leading-none tracking-[-0.02em] whitespace-nowrap text-rose-deep sm:text-[2.3rem] lg:text-[1.7rem] xl:text-[2.3rem]">
@@ -82,7 +82,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       <CategorySwatches lang={lang} labels={t.categories} />
       <CategoryPromos lang={lang} />
       <Reveal>
-        <NewArrivals lang={lang} />
+        <NewArrivals lang={lang} list={newest(5)} />
       </Reveal>
       <Finder lang={lang} />
       <BrandWall lang={lang} />

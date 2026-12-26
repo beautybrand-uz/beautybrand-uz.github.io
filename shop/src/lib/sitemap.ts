@@ -1,4 +1,5 @@
-import { CATEGORIES, products } from "@/data/products";
+import { products } from "@/data/products";
+import { usedCategories } from "@/data/totals";
 import { LOCALES } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
 
@@ -8,8 +9,9 @@ export function GET() {
     "",
     "/catalog",
     "/vitrina",
+    "/accessories",
     "/faq",
-    ...CATEGORIES.filter((c) => products.some((p) => p.category === c)).map((c) => `/c/${c}`),
+    ...usedCategories.map((c) => `/c/${c}`),
     ...products.map((p) => `/p/${p.slug}`),
   ];
   const urls = paths.flatMap((path) => {

@@ -1,6 +1,6 @@
 import { Swatch } from "@/components/swatch";
 import Link from "next/link";
-import { BRANDS, products } from "@/data/products";
+import { brandCounts } from "@/data/totals";
 import { getDict, type Locale } from "@/lib/i18n";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -21,12 +21,15 @@ const LOGOS: Record<string, string> = {
 };
 const PAINTS = ["peach", "blush-pink", "gold", "pink", "bronze", "rose"] as const;
 
-/** Все бренды каталога — одна карта из тонких линий; клик открывает каталог с этим брендом */
+/** Клеток в карте брендов: делится на 2, 3 и 6 колонок; последняя ведёт ко всем остальным */
+const CELLS = 24;
+
+/** Главные бренды — одна карта из тонких линий; клик открывает каталог с этим брендом */
 export function BrandWall({ lang }: { lang: Locale }) {
   const t = getDict(lang);
-  const count = (b: string) => products.filter((p) => p.brand === b).length;
   // сначала с логотипом, затем остальные; внутри — у кого больше товаров
-  const brands = [...BRANDS].sort((a, b) => Number(!!LOGOS[b]) - Number(!!LOGOS[a]) || count(b) - count(a));
+  const all = [...brandCounts].sort((a, b) => Number(!!LOGOS[b[0]]) - Number(!!LOGOS[a[0]]) || b[1] - a[1]);
+  const brands = all.slice(0, all.length > CELLS ? CELLS - 1 : CELLS);
   return (
     <section id="brands" className="shell relative isolate pt-20" aria-labelledby="brands-title">
       <Swatch name="gloss-pink" className="-bottom-10 -right-8 h-auto w-24 max-w-none rotate-[20deg] sm:w-32" />
@@ -41,7 +44,7 @@ export function BrandWall({ lang }: { lang: Locale }) {
       <div className="compact mt-6 overflow-hidden rounded-[1.75rem]">
         {/* лишние крайние линии уходят за край панели */}
         <ul className="-mb-px -mr-px grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
-          {brands.map((b, i) => (
+          {brands.map(([b, count], i) => (
             <li key={b} className="border-b border-r border-[rgba(201,164,104,0.3)]">
               <Link
                 href={`/${lang}/catalog?brand=${encodeURIComponent(b)}`}
@@ -63,10 +66,20 @@ export function BrandWall({ lang }: { lang: Locale }) {
                     <span className="text-[0.95rem] font-medium uppercase leading-tight tracking-[0.14em] text-ink/85 text-balance">{b}</span>
                   )}
                 </span>
-                <span className="text-xs text-cocoa">{t.catalog.found(count(b))}</span>
+                <span className="text-xs text-cocoa">{t.catalog.found(count)}</span>
               </Link>
             </li>
           ))}
+          {all.length > brands.length ? (
+            <li className="border-b border-r border-[rgba(201,164,104,0.3)]">
+              <Link
+                href={`/${lang}/vitrina`}
+                className="flex h-28 items-center justify-center px-3 text-center text-[0.95rem] font-medium text-rose-deep underline-offset-4 hover:underline sm:h-32"
+              >
+                {t.home.moreBrands(all.length - brands.length)}
+              </Link>
+            </li>
+          ) : null}
         </ul>
       </div>
     </section>

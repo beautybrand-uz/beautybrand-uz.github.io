@@ -6,7 +6,7 @@ create table if not exists public.shop_products (
   created_at      timestamptz not null default now(),
   brand           text not null check (char_length(brand) between 1 and 80),
   name            text not null check (char_length(name) between 1 and 160),
-  category        text not null check (category in ('makeup','skin','hair','fragrance','body','tools','sets')),
+  category        text not null check (category in ('makeup','skin','hair','fragrance','body','tools','sets','bags','tech','accessories','home')),
   price           bigint not null default 0 check (price >= 0),          -- сум; для «флакона под заказ» 0
   old_price       bigint check (old_price is null or old_price > 0),       -- цена до скидки
   variants        jsonb,                                                   -- [{label, price}]
@@ -18,6 +18,10 @@ create table if not exists public.shop_products (
   boutique        boolean not null default false,                          -- Maison De Mari
   published       boolean not null default true
 );
+-- таблица создана раньше: добавляем разделы второй витрины (сумки, техника, аксессуары, для дома)
+alter table public.shop_products drop constraint if exists shop_products_category_check;
+alter table public.shop_products add constraint shop_products_category_check
+  check (category in ('makeup','skin','hair','fragrance','body','tools','sets','bags','tech','accessories','home'));
 alter table public.shop_products enable row level security;
 
 drop policy if exists "shop_products: read published" on public.shop_products;

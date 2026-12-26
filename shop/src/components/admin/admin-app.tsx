@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CATEGORIES, products, type Category } from "@/data/products";
+import { ALL_CATEGORIES, getProduct, isCatalogSlug, products, type Category, type ProductWithImages } from "@/data/products";
 import { STORES, formatPrice } from "@/lib/site";
 import { currentSession, isAdmin, rest, signIn, signOut, supabaseEnabled, type Session } from "@/lib/supabase";
 import { AddProduct, type EditTarget } from "./add-product";
 import { Receipts } from "./receipts";
 import { Avatar, MeContext, STAFF, StaffBadge, myName, staffByName, useMe, type Staff } from "./staff";
-import { rowToProduct, type ShopProductRow } from "@/lib/extra-products";
+import { loadChannel } from "@/lib/channel";
+import { rowToProduct, useExtraProducts, type ShopProductRow } from "@/lib/extra-products";
 import { Analytics, BarList, DailyColumns, buildDemo, dashboardData, type AEvent, type AOrder } from "./analytics";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -70,6 +71,10 @@ const CATEGORY_RU: Record<Category, string> = {
   body: "Тело",
   tools: "Кисти",
   sets: "Наборы",
+  bags: "Косметички",
+  tech: "Техника",
+  accessories: "Аксессуары",
+  home: "Для дома",
 };
 
 const sum = (n: number) => formatPrice(n, "сум");
@@ -77,9 +82,11 @@ const when = (iso: string) =>
   new Date(iso).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const methodLabel = (m: string) => STORES.find((s) => s.id === m)?.name.ru ?? (m === "delivery" ? "Доставка" : m);
 const productName = (slug: string) => {
-  const p = products.find((x) => x.slug === slug);
+  const p = getProduct(slug);
   return p ? `${p.brand} ${p.name}` : slug;
 };
+/** Страница товара на сайте: у товаров не из основного каталога — общая страница с адресом в параметре */
+const productUrl = (slug: string) => (isCatalogSlug(slug) ? `${BASE}/ru/p/${slug}/` : `${BASE}/ru/item/?p=${slug}`);
 
 // ——— примеры для демо-режима (база ещё не подключена) ———
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
@@ -272,6 +279,7 @@ export function AdminApp() {
   const [demo, setDemo] = useState(false);
   const [ready, setReady] = useState(false);
   const [me, setMe] = useState("");
+  useExtraProducts(); // названия товаров из большого каталога для заказов и отзывов
 
   useEffect(() => {
     if (!supabaseEnabled) return setReady(true);
@@ -728,7 +736,7 @@ function Reviews({ reviews, loading, onModerate }: { reviews: AdminReview[]; loa
                     {r.status === "approved" ? "Снять с сайта" : "Отклонить"}
                   </button>
                 ) : null}
-                <a className="a-btn a-btn-quiet" href={`${BASE}/ru/p/${r.product}/`} target="_blank" rel="noopener">
+                <a className="a-btn a-btn-quiet" href={productUrl(r.product)} target="_blank" rel="noopener">
                   Товар на сайте
                 </a>
                 {r.status === "rejected" ? (
@@ -749,6 +757,8 @@ function Reviews({ reviews, loading, onModerate }: { reviews: AdminReview[]; loa
 
 /* ——————————————————— товары ——————————————————— */
 
+/** Строк за раз: товаров больше тысячи */
+const ROWS = 100;
 type ListItem = (typeof products)[number] & { origin: "catalog" | "edited" | "admin"; hidden?: boolean; by?: string | null; createdBy?: string | null };
 
 function Products({ onAdd, token, demo }: { onAdd: () => void; token?: string; demo: boolean }) {
@@ -757,6 +767,16 @@ function Products({ onAdd, token, demo }: { onAdd: () => void; token?: string; d
   const [rows, setRows] = useState<ShopProductRow[]>([]);
   const [editing, setEditing] = useState<EditTarget | null>(null);
 
+  // каталог из Telegram-канала (public/catalog.json)
+  const [channel, setChannel] = useState<ProductWithImages[]>([]);
+  const [shown, setShown] = useState(ROWS);
+  useEffect(() => {
+    let alive = true;
+    loadChannel().then((l) => alive && setChannel(l));
+    return () => {
+      alive = false;
+    };
+  }, []);
   // товары из админки и правки товаров каталога (таблица shop_products)
   const load = useCallback(async () => {
     if (demo || !token) return;
@@ -782,18 +802,18 @@ function Products({ onAdd, token, demo }: { onAdd: () => void; token?: string; d
 
   const all = useMemo<ListItem[]>(() => {
     const bySlug = new Map(rows.map((r) => [r.slug, r]));
-    const catalog = products.map((p): ListItem => {
+    const catalog = [...channel, ...products].map((p): ListItem => {
       const r = bySlug.get(p.slug);
       if (!r) return { ...p, origin: "catalog" };
       const e = rowToProduct(r);
-      return { ...p, ...e, images: e.images.length ? e.images : p.images, dynamic: false, origin: "edited", by: r.updated_by ?? r.created_by };
+      return { ...p, ...e, images: e.images.length ? e.images : p.images, dynamic: p.dynamic, origin: "edited", by: r.updated_by ?? r.created_by };
     });
     const added = rows
-      .filter((r) => !products.some((p) => p.slug === r.slug))
+      .filter((r) => !catalog.some((p) => p.slug === r.slug))
       .map((r): ListItem => ({ ...rowToProduct(r), origin: "admin", hidden: !r.published, createdBy: r.created_by, by: r.updated_by }));
     // сначала добавленные и изменённые сотрудницами — их видно сразу
     return [...added, ...catalog.filter((p) => p.origin === "edited"), ...catalog.filter((p) => p.origin === "catalog")];
-  }, [rows]);
+  }, [rows, channel]);
 
   const list = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -821,7 +841,7 @@ function Products({ onAdd, token, demo }: { onAdd: () => void; token?: string; d
   if (editing) return <AddProduct key={editing.slug} token={token} demo={demo} edit={editing} />;
 
   const price = (p: ListItem) =>
-    p.usd ? p.usd.map((u) => `${u.label}: ${u.usd} $`).join(" · ") : p.variants && p.variants.length > 1 ? `от ${sum(Math.min(...p.variants.map((v) => v.price)))}` : sum(p.price);
+    p.usd ? p.usd.map((u) => `${u.label}: ${u.usd} $`).join(" · ") : p.variants && p.variants.length > 1 ? `от ${sum(Math.min(...p.variants.map((v) => v.price)))}` : p.price ? sum(p.price) : "по запросу";
   return (
     <>
       <Head title="Товары">
@@ -837,7 +857,7 @@ function Products({ onAdd, token, demo }: { onAdd: () => void; token?: string; d
         <input className="a-input sm:max-w-sm" type="search" placeholder="Поиск по названию или бренду" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Поиск товаров" />
         <select className="a-input sm:max-w-56" value={cat} onChange={(e) => setCat(e.target.value as typeof cat)} aria-label="Раздел">
           <option value="all">Все разделы</option>
-          {CATEGORIES.map((c) => (
+          {ALL_CATEGORIES.map((c) => (
             <option key={c} value={c}>{CATEGORY_RU[c]}</option>
           ))}
         </select>
@@ -853,7 +873,7 @@ function Products({ onAdd, token, demo }: { onAdd: () => void; token?: string; d
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--a-line)]">
-            {list.map((p) => (
+            {list.slice(0, shown).map((p) => (
               <tr key={p.slug} className="hover:bg-[var(--a-raised)]/40">
                 <td className="px-4 py-2.5">
                   <div className="flex items-center gap-3">
@@ -886,7 +906,7 @@ function Products({ onAdd, token, demo }: { onAdd: () => void; token?: string; d
                     </button>
                     <a
                       className="a-btn a-btn-quiet"
-                      href={p.origin === "admin" ? `${BASE}/ru/item/?p=${p.slug}` : `${BASE}/ru/p/${p.slug}/`}
+                      href={productUrl(p.slug)}
                       target="_blank"
                       rel="noopener"
                     >
@@ -900,6 +920,11 @@ function Products({ onAdd, token, demo }: { onAdd: () => void; token?: string; d
         </table>
         {list.length === 0 ? <p className="px-4 py-8 text-center text-sm text-[var(--a-muted)]">Ничего не нашлось.</p> : null}
       </div>
+      {list.length > shown ? (
+        <button type="button" className="a-btn a-btn-line mx-auto mt-4 block" onClick={() => setShown(shown + ROWS)}>
+          Показать ещё, осталось {list.length - shown}
+        </button>
+      ) : null}
     </>
   );
 }
