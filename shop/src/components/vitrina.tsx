@@ -27,9 +27,18 @@ function isLight(hex: string) {
   return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 140;
 }
 
+/** Фото в зеркале: old — под блеском, wait — ещё грузится (виден блеск), new — проступает вслед за волной */
+function Photo({ src, state, onLoad }: { src: string; state: "old" | "wait" | "new"; onLoad?: () => void }) {
+  return (
+    <span className="vp-shot" data-state={state}>
+      <Image src={src} alt="" fill sizes="(min-width: 1024px) 18rem, 34vw" className="object-cover" onLoad={onLoad} />
+    </span>
+  );
+}
+
 /**
  * Витрина-палетка: раскрытая пудреница. В корпусе — таблетки, по одной на товар (цвет с его фото),
- * в зеркале — выбранный товар на мазке этого цвета. Пока палетку не трогали, товары сменяются сами.
+ * в зеркале — выбранный товар. При смене по фото проходит волна блеска этого цвета, следом проступает новое. Пока палетку не трогали, товары сменяются сами.
  * Стили — «Витрина-палетка» в globals.css.
  */
 export function Vitrina({ lang }: { lang: Locale }) {
@@ -42,7 +51,10 @@ export function Vitrina({ lang }: { lang: Locale }) {
     return [...[...products].sort((a, b) => at(a.slug) - at(b.slug)), ...extra].filter((p) => p.images[0]);
   }, [extra]);
 
-  const [slug, setSlug] = useState("dior-glow-stick-012-rosewood");
+  // прошлый товар остаётся под блеском, пока его не закроет новое фото
+  const [view, setView] = useState<{ slug: string; prev: string | null }>({ slug: "dior-glow-stick-012-rosewood", prev: null });
+  const [loaded, setLoaded] = useState<Record<string, boolean>>({});
+  const { slug } = view;
   const [cat, setCat] = useState<Category | null>(null);
   const [added, setAdded] = useState("");
   const [touched, setTouched] = useState(false);
@@ -57,7 +69,7 @@ export function Vitrina({ lang }: { lang: Locale }) {
     const id = setInterval(() => {
       if (!visible || document.hidden) return;
       // через 5 таблеток — чтобы оттенки соседних товаров отличались
-      setSlug((s) => list[(list.findIndex((p) => p.slug === s) + 5) % list.length].slug);
+      setView((v) => ({ slug: list[(list.findIndex((p) => p.slug === v.slug) + 5) % list.length].slug, prev: v.slug }));
     }, AUTO_MS);
     return () => {
       clearInterval(id);
@@ -68,6 +80,7 @@ export function Vitrina({ lang }: { lang: Locale }) {
   const p = list.find((x) => x.slug === slug) ?? list[0];
   if (!p) return null;
   const pan = panOf(p);
+  const before = list.find((x) => x.slug === view.prev);
   const d = getDetails(p.slug);
   const points = d?.kind === "care" ? d.points[lang].slice(0, 3) : [];
   const quick = p.variants?.[0]?.label;
@@ -76,48 +89,49 @@ export function Vitrina({ lang }: { lang: Locale }) {
 
   const choose = (s: string) => {
     setTouched(true);
-    setSlug(s);
+    setView((v) => (v.slug === s ? v : { slug: s, prev: v.slug }));
   };
 
   return (
     <div className="shell pt-8" ref={root} onPointerDown={() => setTouched(true)} onFocus={() => setTouched(true)}>
-      <div className="vp-case" style={{ ["--c" as string]: pan.color }}>
+      <div className="vp-case" style={{ ["--vp-c" as string]: pan.color, ["--mask" as string]: `url(${BASE}/brand/gloss-mask.webp)`, ["--gloss" as string]: `url(${BASE}/brand/gloss.webp)` }}>
         {/* ——— крышка с зеркалом ——— */}
         <section aria-label={L.mirror} className="vp-lid">
           <div className="vp-mirror">
             <span aria-hidden className="vp-tint" />
-            <span
-              key={`s-${p.slug}`}
-              aria-hidden
-              className="vp-smear"
-              style={{ maskImage: `url(${BASE}/brand/swatches/pink.webp)`, WebkitMaskImage: `url(${BASE}/brand/swatches/pink.webp)` }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element -- фактура мазка поверх цвета товара */}
-              <img src={`${BASE}/brand/swatches/pink.webp`} alt="" />
-            </span>
-            <span key={`g-${p.slug}`} aria-hidden className="vp-gleam" />
+            <span key={`c-${p.slug}`} aria-hidden className="vp-puff" />
             <div className="vp-view">
-              <Link key={`i-${p.slug}`} href={href} className="vp-photo" tabIndex={-1} aria-hidden>
-                <Image src={p.images[0]} alt="" fill sizes="(min-width: 1024px) 18rem, 34vw" className="object-cover" />
+              <Link href={href} className="vp-photo" tabIndex={-1} aria-hidden>
+                {before ? <Photo key={before.slug} src={before.images[0]} state="old" /> : null}
+                <span key={`coat-${p.slug}`} className="vp-coat" />
+                <Photo
+                  key={p.slug}
+                  src={p.images[0]}
+                  // первый товар открывается и без скриптов
+                  state={loaded[p.slug] || !before ? "new" : "wait"}
+                  onLoad={() => setLoaded((l) => (l[p.slug] ? l : { ...l, [p.slug]: true }))}
+                />
               </Link>
-              <div key={`t-${p.slug}`} className="vp-text" aria-live={touched ? "polite" : "off"}>
-                <p className="text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-cocoa">{p.brand}</p>
-                <h2 className="mt-1 text-[1.05rem] font-semibold leading-tight tracking-[-0.015em] text-balance lg:text-[1.55rem]">
-                  <Link href={href} className="hover:text-rose-deep">
-                    {p.name}
-                  </Link>
-                </h2>
-                {points.length ? (
-                  <ul className="mt-4 hidden space-y-1.5 text-[0.9rem] leading-snug text-ink/85 lg:block">
-                    {points.map((x) => (
-                      <li key={x} className="flex gap-2.5">
-                        <span aria-hidden className="mt-[0.45em] size-1.5 shrink-0 rounded-full" style={{ background: pan.color }} />
-                        {x}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-                <p className="mt-1.5 font-display text-[1.05rem] font-medium text-rose-deep lg:mt-4 lg:text-[1.5rem]">{priceLabel(p, lang)}</p>
+              <div aria-live={touched ? "polite" : "off"}>
+                <div key={`t-${p.slug}`} className="vp-text">
+                  <p className="text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-cocoa">{p.brand}</p>
+                  <h2 className="mt-1 text-[1.05rem] font-semibold leading-tight tracking-[-0.015em] text-balance lg:text-[1.55rem]">
+                    <Link href={href} className="hover:text-rose-deep">
+                      {p.name}
+                    </Link>
+                  </h2>
+                  {points.length ? (
+                    <ul className="mt-4 hidden space-y-1.5 text-[0.9rem] leading-snug text-ink/85 lg:block">
+                      {points.map((x) => (
+                        <li key={x} className="flex gap-2.5">
+                          <span aria-hidden className="mt-[0.45em] size-1.5 shrink-0 rounded-full" style={{ background: pan.color }} />
+                          {x}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  <p className="mt-1.5 font-display text-[1.05rem] font-medium text-rose-deep lg:mt-4 lg:text-[1.5rem]">{priceLabel(p, lang)}</p>
+                </div>
                 <div className="mt-2.5 flex flex-wrap items-center gap-2 lg:mt-4">
                   {p.usd ? null : (
                     <button

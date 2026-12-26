@@ -633,8 +633,10 @@ body {
 .reel-list::-webkit-scrollbar-thumb { background: rgba(201, 164, 104, 0.55); border-radius: 4px; }
 
 /* ——— Витрина-палетка: лакированный корпус, зеркало в крышке, таблетки прессованных теней ——— */
+/* цвет товара — настоящий цвет для браузера, поэтому зеркало перетекает из оттенка в оттенок */
+@property --vp-c { syntax: "<color>"; inherits: true; initial-value: #c14f60; }
 .vp-case {
-  --c: #c14f60;
+  transition: --vp-c 900ms ease;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   perspective: 2200px;
@@ -680,40 +682,25 @@ body {
   position: absolute;
   inset: 0;
   z-index: -3;
-  background: radial-gradient(75% 85% at 22% 60%, var(--c), transparent 72%);
-  opacity: 0.3;
-  transition: background 500ms;
+  background:
+    radial-gradient(70% 80% at 20% 65%, var(--vp-c), transparent 72%),
+    radial-gradient(45% 60% at 100% 0%, var(--vp-c), transparent 75%);
+  opacity: 0.34;
 }
-.vp-smear {
+/* облако пудры, которое расходится из-за фото при смене товара */
+.vp-puff {
   position: absolute;
   z-index: -2;
-  left: -8%;
-  top: 3%;
-  width: 58%;
-  height: 94%;
-  background: var(--c);
-  mask-size: 100% 100%;
-  -webkit-mask-size: 100% 100%;
-  rotate: -9deg;
-  animation: paint-in 850ms cubic-bezier(0.65, 0, 0.35, 1) both;
-}
-.vp-smear img {
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  filter: grayscale(1) contrast(1.5) brightness(1.15);
-  mix-blend-mode: soft-light;
-}
-/* блик, который пробегает по зеркалу при смене товара */
-.vp-gleam {
-  position: absolute;
-  inset: -20% -40%;
-  z-index: 3;
+  left: 22%;
+  top: 50%;
+  width: 95%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
   pointer-events: none;
-  background: linear-gradient(115deg, transparent 44%, rgba(255, 255, 255, 0.75) 50%, transparent 56%);
-  animation: vp-gleam 1100ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  background: radial-gradient(closest-side, var(--vp-c), transparent);
+  animation: vp-puff 1500ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-@keyframes vp-gleam { from { transform: translateX(-60%); } to { transform: translateX(60%); } }
+@keyframes vp-puff { from { opacity: 0.6; transform: scale(0.45); } to { opacity: 0; transform: scale(1.35); } }
 
 .vp-view {
   display: grid;
@@ -731,10 +718,39 @@ body {
   border-radius: 0.9rem;
   background: #fff;
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85), 0 24px 36px -20px rgba(42, 26, 21, 0.6);
-  animation: vp-photo 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-@keyframes vp-photo { from { opacity: 0; transform: translateY(14px) rotate(-3deg) scale(0.95); } to { opacity: 1; transform: none; } }
-.vp-text { animation: rise 600ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both; }
+.vp-shot { position: absolute; inset: 0; }
+/* волна жидкого блеска и новое фото открываются одной маской: фото чуть позади блеска */
+.vp-coat,
+.vp-shot[data-state="new"] {
+  mask: var(--mask) 0 0 / 200% 100% no-repeat;
+  animation: vp-paint 850ms cubic-bezier(0.6, 0, 0.25, 1) both;
+}
+.vp-coat { position: absolute; inset: 0; background: var(--vp-c); }
+/* свет по кромке и перелив внутри блеска — едут вместе с маской */
+.vp-coat::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--gloss) 0 0 / 200% 100% no-repeat;
+  animation: vp-flow 850ms cubic-bezier(0.6, 0, 0.25, 1) both;
+}
+.vp-shot[data-state="wait"] { opacity: 0; }
+.vp-shot[data-state="new"] { animation-duration: 1000ms; animation-delay: 300ms; }
+.vp-shot[data-state="new"] img { animation: vp-settle 1700ms cubic-bezier(0.22, 1, 0.36, 1) 300ms both; }
+@keyframes vp-paint { from { mask-position: 200% 0; } to { mask-position: 0 0; } }
+@keyframes vp-flow { from { background-position: 200% 0; } to { background-position: 0 0; } }
+@keyframes vp-settle { from { transform: scale(1.14); } to { transform: none; } }
+
+/* текст выходит строка за строкой вслед за волной */
+.vp-text > :not(ul),
+.vp-text li { animation: vp-line 650ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 250ms) both; }
+.vp-text > h2 { --d: 330ms; }
+.vp-text li { --d: 430ms; }
+.vp-text li:nth-child(2) { --d: 500ms; }
+.vp-text li:nth-child(3) { --d: 570ms; }
+.vp-text > p:last-child { --d: 660ms; }
+@keyframes vp-line { from { opacity: 0; transform: translateX(-14px); filter: blur(5px); } to { opacity: 1; transform: none; filter: none; } }
 
 .vp-hinge { display: none; }
 
@@ -827,7 +843,7 @@ body {
   .vp-base { border-radius: 0.5rem 2rem 2rem 0.5rem; padding: 1.4rem; }
   .vp-mirror { border-radius: 1.35rem 0.4rem 0.4rem 1.35rem; }
   .vp-view { height: 100%; grid-template-columns: 44% minmax(0, 1fr); gap: 2rem; padding: 2rem; }
-  .vp-pans { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.8rem; }
+  .vp-pans { gap: 0.8rem; }
   .vp-hinge { display: flex; flex-direction: column; justify-content: space-between; padding: 3.5rem 0; }
   .vp-hinge i {
     height: 5rem;
@@ -836,6 +852,14 @@ body {
     background: linear-gradient(90deg, #8a6427, #f3dfb2 40%, #b8873f 70%, #6f4f1e);
     box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
   }
+}
+
+@media (min-width: 1280px) {
+  .vp-pans { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+/* узкие таблетки: длинные названия брендов помещаются без переноса по буквам */
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .vp-pan > span { font-size: 0.5rem; letter-spacing: 0.02em; padding: 0; }
 }
 
 /* Сердце «в избранное» */
@@ -852,8 +876,8 @@ body {
 }
 .brand-cell:focus-visible .brand-paint { clip-path: inset(0); }
 @media (prefers-reduced-motion: reduce) {
-  .vp-lid, .vp-pans li, .vp-smear, .vp-photo, .vp-text, .heart-pop { animation: none; }
-  .vp-gleam { display: none; }
+  .vp-lid, .vp-pans li, .vp-shot[data-state="new"], .vp-shot[data-state="new"] img, .vp-text > *, .vp-text li, .heart-pop { animation: none; }
+  .vp-coat, .vp-puff { display: none; }
 }
 
 /* Круглая кнопка-иконка: поиск, избранное, «поделиться» */
