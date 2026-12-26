@@ -7,23 +7,35 @@ import { useCart } from "./cart";
 import { Heart } from "./heart";
 import { getDetails } from "@/data/details";
 import { PANS, panOf } from "@/data/pans";
-import { CATEGORIES, products, type Category } from "@/data/products";
+import { CATEGORIES, products, type Category, type ProductWithImages } from "@/data/products";
 import { productHref, useExtraProducts } from "@/lib/extra-products";
 import { getDict, type Locale } from "@/lib/i18n";
 import { priceLabel } from "@/lib/price";
 
 const AUTO_MS = 4200;
 const ORDER = Object.keys(PANS);
+/** Таблеток на одном слое палетки: 4 ряда по 7, на телефоне 7 рядов по 4 */
+const PER = 28;
 
 const T = {
-  ru: { palette: "Палетка товаров", mirror: "Выбранный товар", more: "Подробнее", all: "Вся палетка" },
-  uz: { palette: "Mahsulotlar palitrasi", mirror: "Tanlangan mahsulot", more: "Batafsil", all: "Butun palitra" },
+  ru: { palette: "Палетка товаров", mirror: "Выбранный товар", more: "Подробнее", all: "Вся палетка", allOf: (n: number) => `все ${n}`, prev: "Предыдущий слой", next: "Следующий слой", layer: "Слой" },
+  uz: { palette: "Mahsulotlar palitrasi", mirror: "Tanlangan mahsulot", more: "Batafsil", all: "Butun palitra", allOf: (n: number) => `hammasi ${n}`, prev: "Oldingi qavat", next: "Keyingi qavat", layer: "Qavat" },
 } as const;
 
 /** Светлый ли цвет таблетки — от этого зависит, тёмным или светлым выдавлено название */
 function isLight(hex: string) {
   const n = parseInt(hex.slice(1), 16);
   return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 140;
+}
+
+function Flip({ label, d, onClick }: { label: string; d: string; onClick: () => void }) {
+  return (
+    <button type="button" aria-label={label} onClick={onClick} className="grid size-11 place-items-center rounded-full border border-paper/25 transition-colors hover:border-gold hover:text-gold">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
+        <path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
+  );
 }
 
 /** Фото в зеркале: old — прошлое, снизу; wait — ещё грузится; new — проявляется поверх */
@@ -55,9 +67,37 @@ export function Vitrina({ lang }: { lang: Locale }) {
   const [loaded, setLoaded] = useState<Record<string, boolean>>({});
   const { slug } = view;
   const [cat, setCat] = useState<Category | null>(null);
+  const [page, setPage] = useState(0);
   const [added, setAdded] = useState("");
   const [touched, setTouched] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const swipe = useRef<[number, number] | null>(null);
+
+  // пока товары помещаются в палетку, таблетка — это товар, а раздел просто подсвечивается;
+  // когда их больше, таблетка — это бренд. Открытый бренд показывает фото всех своих товаров.
+  const [brand, setBrand] = useState<string | null>(null);
+  const byBrand = list.length > PER;
+  const groups = useMemo(() => {
+    const m = new Map<string, ProductWithImages[]>();
+    for (const p of list) if (!byBrand || !cat || p.category === cat) m.set(p.brand, [...(m.get(p.brand) ?? []), p]);
+    return m;
+  }, [list, byBrand, cat]);
+  const pool = useMemo(
+    () => (brand ? (groups.get(brand) ?? []) : byBrand ? [...groups.values()].map((g) => g[0]) : list),
+    [list, groups, brand, byBrand],
+  );
+  const pages = Math.max(1, Math.ceil(pool.length / PER));
+  const at = Math.min(page, pages - 1);
+  const pans = useMemo(() => pool.slice(at * PER, (at + 1) * PER), [pool, at]);
+  const open = (b: string | null) => {
+    setTouched(true);
+    setBrand(b);
+    setPage(0);
+  };
+  const flip = (d: 1 | -1) => {
+    setTouched(true);
+    setPage((at + d + pages) % pages);
+  };
 
   // сама листает, пока видна и пока не выбрали товар руками
   useEffect(() => {
@@ -68,13 +108,13 @@ export function Vitrina({ lang }: { lang: Locale }) {
     const id = setInterval(() => {
       if (!visible || document.hidden) return;
       // через 5 таблеток — чтобы оттенки соседних товаров отличались
-      setView((v) => ({ slug: list[(list.findIndex((p) => p.slug === v.slug) + 5) % list.length].slug, prev: v.slug }));
+      setView((v) => ({ slug: pans[(pans.findIndex((p) => p.slug === v.slug) + 5) % pans.length].slug, prev: v.slug }));
     }, AUTO_MS);
     return () => {
       clearInterval(id);
       io.disconnect();
     };
-  }, [list, touched]);
+  }, [pans, touched]);
 
   const p = list.find((x) => x.slug === slug) ?? list[0];
   if (!p) return null;
@@ -83,6 +123,7 @@ export function Vitrina({ lang }: { lang: Locale }) {
   const d = getDetails(p.slug);
   const points = d?.kind === "care" ? d.points[lang].slice(0, 3) : [];
   const quick = p.variants?.[0]?.label;
+  const ofBrand = groups.get(p.brand)?.length ?? 0;
   const href = productHref(lang, p);
   const cats = CATEGORIES.filter((c) => list.some((x) => x.category === c));
 
@@ -111,7 +152,14 @@ export function Vitrina({ lang }: { lang: Locale }) {
               </Link>
               <div aria-live={touched ? "polite" : "off"}>
                 <div key={`t-${p.slug}`} className="vp-text">
-                  <p className="text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-cocoa">{p.brand}</p>
+                  <p className="flex items-center gap-2.5 text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-cocoa">
+                    {p.brand}
+                    {!brand && ofBrand > 1 ? (
+                      <button type="button" onClick={() => open(p.brand)} className="rounded-full border border-cocoa/35 px-2.5 py-1 text-[0.72rem] font-medium normal-case tracking-normal transition-colors hover:border-ink hover:text-ink">
+                        {L.allOf(ofBrand)}
+                      </button>
+                    ) : null}
+                  </p>
                   <h2 className="mt-1 text-[1.05rem] font-semibold leading-tight tracking-[-0.015em] text-balance lg:text-[1.55rem]">
                     <Link href={href} className="hover:text-rose-deep">
                       {p.name}
@@ -161,13 +209,24 @@ export function Vitrina({ lang }: { lang: Locale }) {
         {/* ——— таблетки ——— */}
         <section aria-label={L.palette} className="vp-base">
           <div className="mb-3 flex gap-1.5 overflow-x-auto [scrollbar-width:none] lg:flex-wrap">
-            {[null, ...cats].map((c) => (
+            {brand ? (
+              <>
+                <button type="button" onClick={() => open(null)} className="shrink-0 rounded-full border border-gold bg-gold px-3 py-1.5 text-[0.8rem] text-ink transition-colors hover:bg-paper">
+                  ← {L.all}
+                </button>
+                <p className="shrink-0 px-2 py-1.5 text-[0.85rem] font-medium text-paper">
+                  {brand} <span className="tabular-nums text-paper/60">{pool.length}</span>
+                </p>
+              </>
+            ) : null}
+            {(brand ? [] : [null, ...cats]).map((c) => (
               <button
                 key={c ?? "all"}
                 type="button"
                 aria-pressed={cat === c}
                 onClick={() => {
                   setCat(c);
+                  setPage(0);
                   const first = c && list.find((x) => x.category === c);
                   if (first && p.category !== c) choose(first.slug);
                 }}
@@ -179,28 +238,61 @@ export function Vitrina({ lang }: { lang: Locale }) {
               </button>
             ))}
           </div>
-          <ul className="vp-pans">
-            {list.map((x, i) => {
+          <ul
+            key={`${at}-${brand ?? (byBrand ? cat : "")}`}
+            className="vp-pans"
+            data-few={brand && pool.length <= 8 ? "" : undefined}
+            style={touched ? { ["--wait" as string]: "0ms" } : undefined}
+            onTouchStart={(e) => (swipe.current = [e.touches[0].clientX, e.touches[0].clientY])}
+            onTouchEnd={(e) => {
+              if (pages < 2 || !swipe.current) return;
+              const dx = e.changedTouches[0].clientX - swipe.current[0];
+              const dy = e.changedTouches[0].clientY - swipe.current[1];
+              if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) flip(dx < 0 ? 1 : -1);
+            }}
+          >
+            {pans.map((x, i) => {
               const s = panOf(x);
+              const isBrand = byBrand && !brand;
+              const many = groups.get(x.brand)?.length ?? 1;
               return (
-                <li key={x.slug} className={cat && x.category !== cat ? "vp-dim" : ""} style={{ ["--i" as string]: i }}>
+                <li key={x.slug} className={!byBrand && !brand && cat && x.category !== cat ? "vp-dim" : ""} style={{ ["--i" as string]: i }}>
                   <button
                     type="button"
-                    onClick={() => choose(x.slug)}
-                    aria-pressed={x.slug === p.slug}
-                    aria-label={`${x.brand} ${x.name}`}
-                    title={`${x.brand} ${x.name}`}
-                    data-finish={s.finish}
+                    onClick={() => {
+                      choose(x.slug);
+                      if (isBrand && many > 1) open(x.brand);
+                    }}
+                    aria-pressed={isBrand ? x.brand === p.brand : x.slug === p.slug}
+                    aria-label={isBrand ? `${x.brand}, ${many}` : `${x.brand} ${x.name}`}
+                    title={isBrand ? x.brand : `${x.brand} ${x.name}`}
+                    data-finish={brand ? undefined : s.finish}
+                    data-photo={brand ? "" : undefined}
                     data-light={isLight(s.color) ? "" : undefined}
                     className="vp-pan"
                     style={{ ["--p" as string]: s.color }}
                   >
-                    <span>{x.brand}</span>
+                    {brand ? <Image src={x.images[0]} alt="" fill sizes="(min-width: 1024px) 9rem, 30vw" className="object-cover" /> : null}
+                    <span>
+                      {brand ? x.name : x.brand}
+                      {isBrand && many > 1 ? <b>{many}</b> : null}
+                    </span>
                   </button>
                 </li>
               );
             })}
+            {/* пустые лунки — чтобы последний слой был той же высоты */}
+            {pages > 1 ? Array.from({ length: PER - pans.length }, (_, i) => <li key={`w${i}`} aria-hidden className="vp-well" />) : null}
           </ul>
+          {pages > 1 ? (
+            <div className="mt-4 flex items-center justify-center gap-4 text-paper">
+              <Flip label={L.prev} d="m15 5-7 7 7 7" onClick={() => flip(-1)} />
+              <p className="min-w-24 text-center text-sm tabular-nums text-paper/80" aria-live="polite">
+                {L.layer} {at + 1} / {pages}
+              </p>
+              <Flip label={L.next} d="m9 5 7 7-7 7" onClick={() => flip(1)} />
+            </div>
+          ) : null}
         </section>
       </div>
     </div>

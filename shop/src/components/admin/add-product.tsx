@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BRANDS, CATEGORIES, products, type Category } from "@/data/products";
 import type { ShopProductRow } from "@/lib/extra-products";
+import { dominantColor } from "@/lib/photo-color";
 import { formatPrice } from "@/lib/site";
 import { SB_KEY, SB_URL, rest } from "@/lib/supabase";
 import { StaffBadge, useMe } from "./staff";
@@ -31,15 +32,23 @@ export function slugify(s: string) {
     .slice(0, 100);
 }
 
-/** Сжимаем фото в браузере: длинная сторона до 1400 px, формат WebP */
-async function toWebp(file: File): Promise<Blob> {
+/** Сжимаем фото в браузере: длинная сторона до 1400 px, формат WebP; заодно берём цвет товара для витрины */
+async function toWebp(file: File): Promise<{ blob: Blob; color: string }> {
   const bmp = await createImageBitmap(file);
   const k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
   const c = document.createElement("canvas");
   c.width = Math.round(bmp.width * k);
   c.height = Math.round(bmp.height * k);
   c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("webp"))), "image/webp", 0.86));
+  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("webp"))), "image/webp", 0.86));
+  const N = 48;
+  const small = document.createElement("canvas");
+  small.width = small.height = N;
+  const ctx = small.getContext("2d")!;
+  ctx.fillStyle = "#fff"; // у PNG без фона
+  ctx.fillRect(0, 0, N, N);
+  ctx.drawImage(bmp, 0, 0, N, N);
+  return { blob, color: dominantColor(ctx.getImageData(0, 0, N, N).data, N, N) };
 }
 
 type Photo = { file?: File; url: string };
@@ -196,8 +205,8 @@ export function AddProduct({ token, demo, edit }: { token?: string; demo: boolea
           urls.push(p.url);
           continue;
         }
-        const blob = await toWebp(p.file);
-        const path = `${slug}/${Date.now()}-${i}.webp`;
+        const { blob, color } = await toWebp(p.file);
+        const path = `${slug}/${Date.now()}-${i}-${color}.webp`;
         // фото товаров каталога лежат на сайте: в правке они остаются ссылками, новые — грузятся в хранилище
         const res = await fetch(`${SB_URL}/storage/v1/object/product-images/${path}`, {
           method: "POST",

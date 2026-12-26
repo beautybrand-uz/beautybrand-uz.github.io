@@ -1,3 +1,4 @@
+import { colorFromUrl } from "@/lib/photo-color";
 import type { ProductWithImages } from "./products";
 
 /** Таблетка палетки на витрине: цвет взят с фото товара; finish — матовая, с шиммером или металлик */
@@ -49,5 +50,9 @@ const BY_CATEGORY: Record<ProductWithImages["category"], Pan> = {
   sets: { color: "#7a4560", finish: "shimmer" },
 };
 
-/** У товаров, добавленных через админку, цвет — по разделу */
-export const panOf = (p: ProductWithImages): Pan => PANS[p.slug] ?? BY_CATEGORY[p.category];
+/** У товаров из админки цвет — с фото (админка пишет его в имя файла), у загруженных раньше — по разделу */
+export function panOf(p: ProductWithImages): Pan {
+  if (PANS[p.slug]) return PANS[p.slug];
+  const color = colorFromUrl(p.images[0]);
+  return color ? { color: `#${color}`, finish: BY_CATEGORY[p.category].finish } : BY_CATEGORY[p.category];
+}

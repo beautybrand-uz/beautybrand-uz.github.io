@@ -19,10 +19,12 @@ import { searchProducts } from "@/lib/search";
 import { Lines } from "./lines";
 
 const F = {
-  ru: { sort: "Порядок", price: "Цена", sorts: { "": "Сначала новинки", cheap: "Дешевле", dear: "Дороже" }, sale: "Со скидкой", query: "Поиск", clear: "Сбросить" },
-  uz: { sort: "Tartib", price: "Narx", sorts: { "": "Avval yangilar", cheap: "Arzonroq", dear: "Qimmatroq" }, sale: "Chegirmada", query: "Qidiruv", clear: "Tozalash" },
+  ru: { sort: "Порядок", price: "Цена", sorts: { "": "Сначала новинки", cheap: "Дешевле", dear: "Дороже" }, sale: "Со скидкой", query: "Поиск", clear: "Сбросить", more: "Показать ещё" },
+  uz: { sort: "Tartib", price: "Narx", sorts: { "": "Avval yangilar", cheap: "Arzonroq", dear: "Qimmatroq" }, sale: "Chegirmada", query: "Qidiruv", clear: "Tozalash", more: "Yana ko‘rsatish" },
 } as const;
 type Sort = "" | "cheap" | "dear";
+/** Карточек за раз: делится на 2, 3, 4 и 6 колонок */
+const STEP = 48;
 type Filters = { cat: Category | "all"; brand: string; price: PriceKey; sort: Sort; sale: boolean; q: string };
 const NONE: Filters = { cat: "all", brand: "", price: "", sort: "", sale: false, q: "" };
 
@@ -55,10 +57,12 @@ export function Catalog({ lang, category }: { lang: Locale; category?: Category 
   const { brand, price, sort, sale, q } = filters;
   const cat = category ?? filters.cat;
 
+  const [shown, setShown] = useState(STEP);
   // фильтры — в адресе: ссылкой можно поделиться, а «назад» со страницы товара их сохраняет
   const change = (patch: Partial<Filters>) => {
     const next = { ...filters, ...patch };
     setFilters(next);
+    setShown(STEP);
     const url = new URLSearchParams();
     if (!category && next.cat !== "all") url.set("cat", next.cat);
     if (next.brand) url.set("brand", next.brand);
@@ -162,13 +166,20 @@ export function Catalog({ lang, category }: { lang: Locale; category?: Category 
         </div>
       ) : (
         <ul className="mt-4 grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-x-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-          {list.map((p, i) => (
+          {list.slice(0, shown).map((p, i) => (
             <li key={p.slug}>
               <ProductCard p={p} lang={lang} priority={!active && i < 4} />
             </li>
           ))}
         </ul>
       )}
+      {list.length > shown ? (
+        <div className="mt-10 flex justify-center">
+          <button type="button" className="btn btn-ghost" onClick={() => setShown(shown + STEP)}>
+            {f.more} <span className="tabular-nums opacity-60">{list.length - shown}</span>
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
