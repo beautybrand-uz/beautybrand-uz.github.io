@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
 import { BuyBox, Gallery, ProductActions } from "./product-client";
 import { RecentlyViewed, SimilarProducts } from "./product-rail";
 import { ProductReviews } from "./reviews";
 import { getProduct } from "@/data/products";
-import { loadExtraProducts } from "@/lib/extra-products";
+import { useExtraState } from "@/lib/extra-products";
 import { getDict, type Locale } from "@/lib/i18n";
 import { Lines } from "./lines";
 
@@ -15,10 +14,7 @@ export function ItemView({ lang }: { lang: Locale }) {
   const t = getDict(lang);
   // адрес читаем при каждом переходе: у похожих товаров меняется только ?p=, страница та же
   const slug = useSearchParams().get("p") ?? "";
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    loadExtraProducts().then(() => setReady(true));
-  }, []);
+  const ready = useExtraState().done;
   const p = getProduct(slug);
 
   if (!ready) return <div className="shell min-h-[60vh] pt-10" aria-busy="true" />;

@@ -2,7 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 import { getDict, type Dict, type Locale } from "@/lib/i18n";
-import { STORES, type Store } from "@/lib/site";
+import type { Store } from "@/lib/site";
+import { useSite } from "@/lib/site-data";
 
 /* ——— Магазины и часы работы: у каждого магазина своё расписание, время считаем по Ташкенту ——— */
 
@@ -58,9 +59,10 @@ function statusAt(now: number, [from, to]: Store["hours"], t: Dict["contact"]): 
 export function StoreCompacts({ lang }: { lang: Locale }) {
   const t = getDict(lang).contact;
   const now = useNow();
+  const { stores } = useSite();
   return (
     <ul className="grid gap-3 sm:grid-cols-2">
-      {STORES.map((s) => (
+      {stores.map((s) => (
         <li key={s.id} className="compact relative flex flex-col gap-4 overflow-hidden rounded-[1.75rem] p-5">
           <div className="flex items-start gap-4">
             {/* код магазина — в золотой таблетке теней */}
@@ -113,11 +115,12 @@ export function StoreCompacts({ lang }: { lang: Locale }) {
 export function StoreHours({ lang }: { lang: Locale }) {
   const t = getDict(lang).contact;
   const now = useNow();
+  const { stores } = useSite();
   return (
     <div className="compact rounded-[1.75rem] p-5 sm:p-6">
       <h3 className="font-display text-xl font-medium">{t.hours}</h3>
       <div className="mt-5 grid gap-7 xl:grid-cols-2 xl:gap-10">
-        {STORES.map((s) => (
+        {stores.map((s) => (
           <StoreWeek key={s.id} name={s.name[lang]} hours={s.hours} st={now === null ? null : statusAt(now, s.hours, t)} t={t} />
         ))}
       </div>

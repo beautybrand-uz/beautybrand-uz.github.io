@@ -48,4 +48,4 @@ function add(to: number[], k: number, r: number, g: number, b: number) {
 }
 
 /** Цвет, который админка записала в имя файла при загрузке: «…-c14f60.webp» */
-export const colorFromUrl = (url = "") => url.match(/-([0-9a-f]{6})\.webp$/)?.[1];
+export const colorFromUrl = (url = "") => url.match(/-([0-9a-f]{6})\.(?:webp|jpg|png)$/)?.[1];

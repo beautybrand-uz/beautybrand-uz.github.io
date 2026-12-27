@@ -7,7 +7,8 @@ import { products } from "@/data/products";
 import { useExtraProducts } from "@/lib/extra-products";
 import { GOALS, goalsOf, type Goal } from "@/lib/goals";
 import type { Locale } from "@/lib/i18n";
-import { TELEGRAM, telegramLink } from "@/lib/site";
+import { telegramLink } from "@/lib/site";
+import { useSite } from "@/lib/site-data";
 import { Lines } from "./lines";
 
 const T = {
@@ -45,6 +46,7 @@ const THING: Record<Goal, { w: number; h: number; tall: number }> = {
 /** «Поможем выбрать»: освещённые полки с настоящими вещами — повод; справа сразу подходящие товары, той же высоты */
 export function Finder({ lang }: { lang: Locale }) {
   const t = T[lang];
+  const { manager } = useSite();
   const [goal, setGoal] = useState<Goal>("glow");
   const extra = useExtraProducts();
   const items = [...products, ...extra].filter((p) => p.images[0] && goalsOf(p).includes(goal)).slice(0, 4);
@@ -76,7 +78,7 @@ export function Finder({ lang }: { lang: Locale }) {
           </fieldset>
           <div className="p-4 sm:p-5">
             <a
-              href={telegramLink(TELEGRAM.manager, t.askText(t.goals[goal]))}
+              href={telegramLink(manager, t.askText(t.goals[goal]))}
               target="_blank"
               rel="noopener"
               className="btn w-full bg-rose-deep text-paper hover:bg-ink"

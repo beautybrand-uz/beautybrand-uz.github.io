@@ -3,14 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ReceiptPaper } from "@/components/receipt-view";
 import { decodeReceipt, receiptUrl, type ReceiptData } from "@/lib/receipt";
-import { STORES, formatPrice } from "@/lib/site";
-import type { Order } from "./admin-app";
+import { Big } from "./analytics";
+import { methodLabel, sum, type Order, type OrderPatch } from "./data";
 import { StaffBadge } from "./staff";
 
-const sum = (n: number) => formatPrice(n, "сум");
 const when = (iso: string) =>
   new Date(iso).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
-const methodLabel = (m: string) => STORES.find((s) => s.id === m)?.name.ru ?? (m === "delivery" ? "Доставка" : m);
 
 const AFTER = {
   exchange: { label: "Обмен", color: "var(--a-blue)" },
@@ -22,49 +20,53 @@ type Filter = "all" | "exchange" | "refund" | "none";
 /** Чек из заказа в базе — тот же, что получил покупатель (номер, товары, QR) */
 function toReceipt(o: Order): ReceiptData | null {
   if (!o.code) return null;
-  return {
-    c: o.code,
-    d: o.created_at,
-    m: o.method,
-    i: o.items.map((i) => [i.slug, i.variant, i.qty, i.price]),
-    t: o.total,
-    l: o.lang,
-  };
+  return { c: o.code, d: o.created_at, m: o.method, i: o.items.map((i) => [i.slug, i.variant, i.qty, i.price]), t: o.total, l: o.lang };
 }
 
-/** Из поиска: ссылка из QR (…/receipt#…) — раскодировать; иначе искать по номеру чека или телефону */
-function parseQuery(q: string): { receipt: ReceiptData | null; text: string } {
+/** Из поиска: ссылка из QR (…/receipt#…) — раскодировать; номер BB-251211-4821 — найти; иначе искать по телефону и имени */
+function parseQuery(q: string): { receipt: ReceiptData | null; code?: string; text: string } {
   const s = q.trim();
   const hash = s.includes("#") ? s.slice(s.indexOf("#")) : "";
-  return { receipt: hash ? decodeReceipt(hash) : null, text: hash ? "" : s.toLowerCase().replace(/\s+/g, "") };
+  const receipt = hash ? decodeReceipt(hash) : null;
+  const code = receipt?.c.toUpperCase() ?? s.toUpperCase().match(/BB-\d{6}-\d{3,5}/)?.[0];
+  return { receipt, code, text: code || hash ? "" : s.toLowerCase().replace(/\s+/g, "") };
 }
 
 /**
  * Раздел «Чеки»: все чеки заказов с сайта, поиск по номеру/телефону/ссылке из QR,
- * сканер QR камерой (в магазине), бумажный чек и оформление обмена или возврата.
+ * сканер QR камерой (в QR чека покупателя — ссылка /receipt#…), бумажный чек, обмен и возврат с подписью сотрудницы.
  */
-export function Receipts({ orders, onPatch, demo }: { orders: Order[]; onPatch: (id: number, patch: Partial<Order>) => void; demo: boolean }) {
+export function Receipts({ orders, onPatch }: { orders: Order[]; onPatch: (id: number, patch: OrderPatch) => void }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sel, setSel] = useState<number | null>(null);
   const [scan, setScan] = useState(false);
+  const cardRef = useRef<HTMLElement>(null);
+
+  // пока экран уже 1280 px, бумажный чек стоит под списком — после выбора сразу прокручиваем к нему
+  const pick = (id: number) => {
+    setSel(id);
+    if (matchMedia("(min-width: 1280px)").matches) return;
+    const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    requestAnimationFrame(() => cardRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" }));
+  };
 
   const withCode = useMemo(() => orders.filter((o) => o.code), [orders]);
-  const { receipt: scanned, text } = parseQuery(q);
-  // отсканированный чек ищем в базе по номеру
-  const scannedOrder = scanned ? withCode.find((o) => o.code === scanned.c) : undefined;
+  const { receipt: scanned, code, text } = parseQuery(q);
+  const codeOrder = code ? withCode.find((o) => o.code?.toUpperCase() === code) : undefined;
 
   const list = useMemo(
     () =>
       withCode.filter((o) => {
         if (filter === "none" ? o.after_sale : filter !== "all" && o.after_sale !== filter) return false;
+        if (code) return o.code?.toUpperCase() === code;
         if (!text) return true;
         return `${o.code} ${o.phone} ${o.name}`.toLowerCase().replace(/\s+/g, "").includes(text);
       }),
-    [withCode, filter, text],
+    [withCode, filter, text, code],
   );
 
-  const current = scannedOrder ?? (sel != null ? withCode.find((o) => o.id === sel) : undefined) ?? (text && list.length === 1 ? list[0] : undefined);
+  const current = codeOrder ?? (sel != null ? withCode.find((o) => o.id === sel) : undefined) ?? (text && list.length === 1 ? list[0] : undefined);
   const paper = current ? toReceipt(current) : scanned;
 
   const stats = {
@@ -93,9 +95,9 @@ export function Receipts({ orders, onPatch, demo }: { orders: Order[]; onPatch: 
           ["Обменов", String(stats.exchange)],
           ["Возвратов", String(stats.refund)],
         ].map(([l, v]) => (
-          <div key={l} className="a-panel px-5 py-4">
+          <div key={l} className="a-panel min-w-0 px-4 py-4 sm:px-5">
             <p className="text-xs text-[var(--a-muted)]">{l}</p>
-            <p className="a-num mt-1 font-display text-2xl">{v}</p>
+            <Big value={v} className="mt-1" />
           </div>
         ))}
       </div>
@@ -129,68 +131,104 @@ export function Receipts({ orders, onPatch, demo }: { orders: Order[]; onPatch: 
       </div>
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <div className="a-panel overflow-x-auto">
-          <table className="w-full min-w-[44rem] text-left text-sm">
-            <thead className="text-xs text-[var(--a-muted)]">
-              <tr className="border-b border-[var(--a-line)]">
-                <th className="px-4 py-3 font-medium">Чек</th>
-                <th className="px-4 py-3 font-medium">Покупатель</th>
-                <th className="px-4 py-3 font-medium">Получение</th>
-                <th className="px-4 py-3 text-right font-medium">Сумма</th>
-                <th className="px-4 py-3 font-medium">Обращение</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--a-line)]">
+        <div className="min-w-0">
+          {/* телефон: список карточками, без прокрутки вбок */}
+          {list.length ? (
+            <ul className="a-panel divide-y divide-[var(--a-line)] md:hidden">
               {list.map((o) => {
                 const active = current?.id === o.id;
                 return (
-                  <tr
-                    key={o.id}
-                    onClick={() => setSel(o.id)}
-                    className={`cursor-pointer hover:bg-[var(--a-raised)]/40 ${active ? "bg-[var(--a-raised)]/70" : ""}`}
-                  >
-                    <td className="px-4 py-2.5">
-                      <button type="button" className={`font-mono text-[0.82rem] ${active ? "text-[var(--a-gold)]" : ""}`}>
-                        {o.code}
-                      </button>
-                      <span className="block text-xs text-[var(--a-muted)]">{when(o.created_at)}</span>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <span className="block">{o.name}</span>
-                      <span className="a-num block text-xs text-[var(--a-muted)]">{o.phone}</span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-[var(--a-muted)]">{methodLabel(o.method)}</td>
-                    <td className="a-num whitespace-nowrap px-4 py-2.5 text-right">{sum(o.total)}</td>
-                    <td className="px-4 py-2.5">
-                      {o.after_sale ? (
-                        <span className="flex flex-wrap items-center gap-1.5">
+                  <li key={o.id}>
+                    <button
+                      type="button"
+                      onClick={() => pick(o.id)}
+                      aria-current={active ? "true" : undefined}
+                      className={`flex w-full items-start gap-3 px-4 py-3.5 text-left ${active ? "bg-[var(--a-raised)]/70" : "active:bg-[var(--a-raised)]/40"}`}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className={`block font-mono text-[0.8rem] ${active ? "text-[var(--a-accent)]" : ""}`}>{o.code}</span>
+                        <span className="mt-0.5 block truncate text-sm">{o.name}</span>
+                        <span className="a-num block truncate text-xs text-[var(--a-muted)]">
+                          {o.phone} · {when(o.created_at)}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 flex-col items-end gap-1.5">
+                        <span className="a-num whitespace-nowrap text-sm">{sum(o.total)}</span>
+                        {o.after_sale ? (
                           <span className="a-chip" style={{ color: AFTER[o.after_sale].color, background: "color-mix(in srgb, currentColor 13%, transparent)" }}>
                             {AFTER[o.after_sale].label}
                           </span>
-                          <StaffBadge name={o.after_sale_by} />
-                        </span>
-                      ) : (
-                        <span className="text-xs text-[var(--a-muted)]">—</span>
-                      )}
-                    </td>
-                  </tr>
+                        ) : null}
+                      </span>
+                    </button>
+                  </li>
                 );
               })}
-            </tbody>
-          </table>
-          {list.length === 0 ? (
-            <p className="px-4 py-8 text-center text-sm text-[var(--a-muted)]">
+            </ul>
+          ) : (
+            <p className="a-panel px-4 py-8 text-center text-sm text-[var(--a-muted)] md:hidden">
               {withCode.length ? "Ничего не нашлось." : "Чеков пока нет: они появляются, когда покупатели оформляют заказ на сайте."}
             </p>
-          ) : null}
+          )}
+          <div className="a-panel relative hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[44rem] text-left text-sm">
+              <thead className="text-xs text-[var(--a-muted)]">
+                <tr className="border-b border-[var(--a-line)]">
+                  <th className="px-4 py-3 font-medium">Чек</th>
+                  <th className="px-4 py-3 font-medium">Покупатель</th>
+                  <th className="px-4 py-3 font-medium">Получение</th>
+                  <th className="px-4 py-3 text-right font-medium">Сумма</th>
+                  <th className="px-4 py-3 font-medium">Обращение</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--a-line)]">
+                {list.map((o) => {
+                  const active = current?.id === o.id;
+                  return (
+                    <tr key={o.id} onClick={() => pick(o.id)} className={`cursor-pointer hover:bg-[var(--a-raised)]/40 ${active ? "bg-[var(--a-raised)]/70" : ""}`}>
+                      <td className="px-4 py-2.5">
+                        <button type="button" className={`whitespace-nowrap font-mono text-[0.82rem] ${active ? "text-[var(--a-accent)]" : ""}`}>
+                          {o.code}
+                        </button>
+                        <span className="block whitespace-nowrap text-xs text-[var(--a-muted)]">{when(o.created_at)}</span>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <span className="block whitespace-nowrap">{o.name}</span>
+                        <span className="a-num block whitespace-nowrap text-xs text-[var(--a-muted)]">{o.phone}</span>
+                      </td>
+                      <td className="max-w-[12rem] truncate px-4 py-2.5 text-[var(--a-muted)]">{methodLabel(o.method)}{o.address ? `, ${o.address}` : ""}</td>
+                      <td className="a-num whitespace-nowrap px-4 py-2.5 text-right">{sum(o.total)}</td>
+                      <td className="px-4 py-2.5">
+                        {o.after_sale ? (
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <span className="a-chip" style={{ color: AFTER[o.after_sale].color, background: "color-mix(in srgb, currentColor 13%, transparent)" }}>
+                              {AFTER[o.after_sale].label}
+                            </span>
+                            <StaffBadge name={o.after_sale_by} />
+                          </span>
+                        ) : (
+                          <span className="text-xs text-[var(--a-muted)]">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {list.length === 0 ? (
+              <p className="px-4 py-8 text-center text-sm text-[var(--a-muted)]">
+                {withCode.length ? "Ничего не нашлось." : "Чеков пока нет: они появляются, когда покупатели оформляют заказ на сайте."}
+              </p>
+            ) : null}
+          </div>
         </div>
 
-        <aside className="xl:sticky xl:top-6">
+        <aside ref={cardRef} className="scroll-mt-24 xl:sticky xl:top-6">
           {paper ? (
-            <ReceiptCard key={paper.c} paper={paper} order={current} onPatch={onPatch} demo={demo} />
+            <ReceiptCard key={paper.c} paper={paper} order={current} onPatch={onPatch} />
           ) : (
             <p className="a-panel px-5 py-8 text-center text-sm text-[var(--a-muted)]">
-              Выберите чек в списке, найдите по номеру или отсканируйте QR с чека покупателя.
+              {code ? `Чека ${code} нет в базе за последние 90 дней.` : "Выберите чек в списке, найдите по номеру или отсканируйте QR с чека покупателя."}
             </p>
           )}
         </aside>
@@ -211,7 +249,7 @@ export function Receipts({ orders, onPatch, demo }: { orders: Order[]; onPatch: 
 }
 
 /** Чек + обмен/возврат */
-function ReceiptCard({ paper, order, onPatch, demo }: { paper: ReceiptData; order?: Order; onPatch: (id: number, patch: Partial<Order>) => void; demo: boolean }) {
+function ReceiptCard({ paper, order, onPatch }: { paper: ReceiptData; order?: Order; onPatch: (id: number, patch: OrderPatch) => void }) {
   const [note, setNote] = useState(order?.after_sale_note ?? "");
   const url = receiptUrl(paper);
   const mark = (after_sale: "exchange" | "refund" | null) => {
@@ -221,14 +259,17 @@ function ReceiptCard({ paper, order, onPatch, demo }: { paper: ReceiptData; orde
   return (
     <div className="space-y-3">
       <div className="rounded-2xl bg-[#e9e4dc] p-4">
-        <ReceiptPaper r={paper} lang={paper.l} className="!max-w-none text-[0.78rem]" />
+        <ReceiptPaper r={paper} lang={paper.l} className="a-print !max-w-none text-[0.76rem]" />
       </div>
       <div className="a-panel space-y-3 p-4 text-sm">
         {order ? (
           <>
             <p className="flex flex-wrap items-center justify-between gap-2">
               <span>
-                {order.name} · <a className="a-num underline underline-offset-4" href={`tel:${order.phone.replace(/[^\d+]/g, "")}`}>{order.phone}</a>
+                {order.name} ·{" "}
+                <a className="a-num underline underline-offset-4" href={`tel:${order.phone.replace(/[^\d+]/g, "")}`}>
+                  {order.phone}
+                </a>
               </span>
               {order.after_sale ? (
                 <span className="a-chip" style={{ color: AFTER[order.after_sale].color, background: "color-mix(in srgb, currentColor 13%, transparent)" }}>
@@ -243,7 +284,7 @@ function ReceiptCard({ paper, order, onPatch, demo }: { paper: ReceiptData; orde
             ) : null}
             <label className="block">
               <span className="mb-1.5 block text-xs text-[var(--a-muted)]">Комментарий: что меняем или возвращаем, причина, сумма</span>
-              <textarea className="a-input min-h-20" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Например: поменяли оттенок 012 на 001" />
+              <textarea className="a-input min-h-20" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Например: поменяли оттенок 01 на 02" />
             </label>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="a-btn a-btn-gold" onClick={() => mark("exchange")}>
@@ -258,25 +299,31 @@ function ReceiptCard({ paper, order, onPatch, demo }: { paper: ReceiptData; orde
                 </button>
               ) : null}
             </div>
-            {demo ? <p className="text-xs text-[var(--a-muted)]">Демо: отметки видны, но не сохраняются.</p> : null}
           </>
         ) : (
-          <p className="text-[var(--a-muted)]">Этого чека нет в базе: заказ мог быть оформлен до подключения базы. Данные выше — из самого QR-кода.</p>
+          <p className="text-[var(--a-muted)]">Этого чека нет в базе: заказ мог быть оформлен до подключения базы. Данные выше взяты из самого QR-кода.</p>
         )}
-        <a className="a-btn a-btn-quiet -ml-3" href={url} target="_blank" rel="noopener">
-          Открыть чек как у покупателя ↗
-        </a>
+        <div className="-ml-3 flex flex-wrap gap-1">
+          <a className="a-btn a-btn-quiet" href={url} target="_blank" rel="noopener">
+            Открыть чек как у покупателя ↗
+          </a>
+          <button type="button" className="a-btn a-btn-quiet" onClick={() => window.print()}>
+            Распечатать
+          </button>
+        </div>
       </div>
     </div>
   );
 }
 
-/** Сканер QR камерой (Chrome/Android, Safari 17+); иначе — подсказка вставить ссылку */
+/** Сканер QR камерой (Chrome/Android, Safari 17+); иначе — подсказка ввести номер */
 function Scanner({ onClose, onResult }: { onClose: () => void; onResult: (v: string) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [err, setErr] = useState("");
   const done = useRef(onResult);
-  done.current = onResult;
+  useEffect(() => {
+    done.current = onResult;
+  });
 
   useEffect(() => {
     let stream: MediaStream | null = null;
@@ -285,6 +332,7 @@ function Scanner({ onClose, onResult }: { onClose: () => void; onResult: (v: str
     type Detector = { detect: (s: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
     const BD = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector }).BarcodeDetector;
     if (!BD) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- браузер без сканера: сразу подсказка
       setErr("Этот браузер не умеет читать QR камерой. Откройте админку в Chrome на телефоне или отсканируйте QR обычной камерой и вставьте ссылку в поиск.");
       return;
     }
@@ -293,7 +341,7 @@ function Scanner({ onClose, onResult }: { onClose: () => void; onResult: (v: str
       .getUserMedia({ video: { facingMode: "environment" } })
       .then(async (s) => {
         stream = s;
-        if (!video.current) return;
+        if (stop || !video.current) return;
         video.current.srcObject = s;
         await video.current.play();
         const tick = async () => {
@@ -330,7 +378,7 @@ function Scanner({ onClose, onResult }: { onClose: () => void; onResult: (v: str
         ) : (
           <div className="relative aspect-square overflow-hidden rounded-xl bg-black">
             <video ref={video} className="size-full object-cover" muted playsInline />
-            <span aria-hidden className="absolute inset-[18%] rounded-2xl border-2 border-[var(--a-gold)]" />
+            <span aria-hidden className="absolute inset-[18%] rounded-2xl border-2 border-[var(--a-accent)]" />
           </div>
         )}
       </div>

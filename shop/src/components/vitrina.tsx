@@ -11,7 +11,7 @@ import { CATEGORIES, MORE_CATEGORIES, products, type Category } from "@/data/pro
 import { productHref, useExtraProducts } from "@/lib/extra-products";
 import { getDict, type Locale } from "@/lib/i18n";
 import { splitLines } from "@/lib/lines";
-import { canBuy, priceLabel } from "@/lib/price";
+import { canBuy, firstVariant, priceLabel, soldOutLabel } from "@/lib/price";
 import { PER, byBrands, showcaseList, type ShowcaseStart, type Zone } from "@/lib/showcase";
 
 const AUTO_MS = 4200;
@@ -125,7 +125,7 @@ export function Vitrina({ lang, zone, start }: { lang: Locale; zone: Zone; start
   const before = list.find((x) => x.slug === view.prev);
   const d = getDetails(p.slug);
   const points = d?.kind === "care" ? d.points[lang].slice(0, 3) : splitLines(p.description[lang]).slice(0, 3);
-  const quick = p.variants?.[0]?.label;
+  const quick = firstVariant(p);
   const ofBrand = countOf(p.brand);
   const href = productHref(lang, p);
   const cats = byBrand ? CATEGORIES.filter((c) => c !== "fragrance") : MORE_CATEGORIES.filter((c) => list.some((x) => x.category === c));
@@ -181,7 +181,9 @@ export function Vitrina({ lang, zone, start }: { lang: Locale; zone: Zone; start
                   <p className="mt-1.5 font-display text-[1.05rem] font-medium text-rose-deep lg:mt-4 lg:text-[1.5rem]">{priceLabel(p, lang)}</p>
                 </div>
                 <div className="mt-2.5 flex flex-wrap items-center gap-2 lg:mt-4">
-                  {!canBuy(p) ? null : (
+                  {!canBuy(p) ? (
+                    p.soldOut ? <span className="py-2 text-sm font-medium text-cocoa">{soldOutLabel[lang]}</span> : null
+                  ) : (
                     <button
                       type="button"
                       className={`btn btn-primary min-h-10 px-4 text-sm lg:min-h-12 lg:px-6 ${added === p.slug ? "bg-rose" : ""}`}

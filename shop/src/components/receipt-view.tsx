@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 import { RECEIPT_T, receiptItems, receiptWhere } from "./order-receipt";
 import { getDict, type Locale } from "@/lib/i18n";
 import { decodeReceipt, loadReceipts, receiptDate, receiptUrl, type ReceiptData } from "@/lib/receipt";
-import { TELEGRAM, formatPrice, telegramLink } from "@/lib/site";
+import { formatPrice, telegramLink } from "@/lib/site";
+import { useSite } from "@/lib/site-data";
 import { Lines } from "./lines";
 
 const T = {
@@ -41,6 +42,7 @@ export function ReceiptView({ lang }: { lang: Locale }) {
   const t = T[lang];
   const cur = getDict(lang).currency;
   const [state, setState] = useState<{ r: ReceiptData | null; bad: boolean; list: ReceiptData[] } | null>(null);
+  const { manager } = useSite();
 
   useEffect(() => {
     const read = () => {
@@ -86,8 +88,7 @@ export function ReceiptView({ lang }: { lang: Locale }) {
 
   const items = receiptItems(r);
   const list2 = items.map((x, k) => `${k + 1}. ${x.name}${x.variant ? ` (${x.variant})` : ""} × ${x.qty}`).join("\n");
-  const ask = (kind: "exchange" | "refund") => telegramLink(TELEGRAM.manager, t.msg(kind, r.c, list2));
-  const RT = RECEIPT_T[lang];
+  const ask = (kind: "exchange" | "refund") => telegramLink(manager, t.msg(kind, r.c, list2));
 
   return (
     <div className="mx-auto grid max-w-3xl items-start gap-8 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
@@ -134,16 +135,18 @@ export function ReceiptPaper({ r, lang, className = "" }: { r: ReceiptData; lang
   const cur = getDict(lang).currency;
   const items = receiptItems(r);
   return (
-    <div className={`receipt-paper relative mx-auto w-full max-w-[22rem] bg-[#fdfdfa] px-6 pb-8 pt-6 font-mono text-[0.82rem] leading-relaxed text-[#262624] shadow-[0_24px_40px_-24px_rgba(40,35,25,0.45)] ${className}`}>
-      <p className="text-center text-base font-bold uppercase tracking-[0.08em]">BeautyBrand Uz</p>
+    <div className={`receipt-paper relative mx-auto w-full max-w-[22rem] bg-[#f5f1ee] px-6 pb-8 pt-7 font-mono text-[0.82rem] leading-relaxed text-[#1c1613] shadow-[0_24px_40px_-22px_rgba(62,42,33,0.5),0_1px_4px_rgba(62,42,33,0.14)] ${className}`}>
+      {/* бумага чуть темнее к краям */}
+      <span aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgb(96_74_62/0.09),transparent_7%_92%,rgb(96_74_62/0.12))] print:hidden" />
+      <p className="-mr-[0.17em] text-center [font-family:Georgia,'PT_Serif',serif] text-[1.56em] uppercase leading-normal tracking-[0.17em]">BeautyBrand Uz</p>
       <p className="text-center text-[0.7rem]">{RT.address}</p>
-      <hr className="my-3 border-dashed border-[#2a2a2a]/40" />
+      <hr className="my-3 border-dotted border-[#1c1613]/60" />
       <p>
         {RT.order} #{r.c}
       </p>
       <p>{receiptDate(r.d, lang)}</p>
       <p>{receiptWhere(r)}</p>
-      <hr className="my-3 border-dashed border-[#2a2a2a]/40" />
+      <hr className="my-3 border-dotted border-[#1c1613]/60" />
       <ul className="space-y-1">
         {items.map((x, k) => (
           <li key={k} className="flex justify-between gap-3">
@@ -155,16 +158,17 @@ export function ReceiptPaper({ r, lang, className = "" }: { r: ReceiptData; lang
           </li>
         ))}
       </ul>
-      <hr className="my-3 border-dashed border-[#2a2a2a]/40" />
+      <hr className="my-3 border-dotted border-[#1c1613]/60" />
       <p className="flex justify-between text-[0.95rem] font-bold">
         <span>{RT.total}</span>
         <span className="tabular-nums">{formatPrice(r.t, cur)}</span>
       </p>
-      <hr className="my-3 border-dashed border-[#2a2a2a]/40" />
+      <hr className="my-3 border-dotted border-[#1c1613]/60" />
       <div className="flex flex-col items-center gap-2">
-        <QRCodeSVG value={receiptUrl(r)} level="M" marginSize={0} bgColor="transparent" fgColor="#262624" size={132} />
+        <QRCodeSVG value={receiptUrl(r)} level="M" marginSize={0} bgColor="transparent" fgColor="#1c1613" size={148} />
         <p className="text-center text-[0.68rem]">{RT.scan}</p>
         <p className="tracking-[0.25em]">{r.c}</p>
+        <p className="mt-3 text-center [font-family:Georgia,'PT_Serif',serif] uppercase tracking-[0.14em]">{RT.thanks}</p>
       </div>
     </div>
   );

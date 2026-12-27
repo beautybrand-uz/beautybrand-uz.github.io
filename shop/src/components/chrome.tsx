@@ -1,14 +1,16 @@
 import Link from "next/link";
+import { Bell } from "./bell";
 import { CartButton, FavoritesLink, LangSwitch } from "./header-client";
 import { MobileMenu } from "./mobile-menu";
 import { NavLinks } from "./nav-links";
 import { SearchButton } from "./search";
+import { FooterStores, ManagerLinks, PhoneLink, Ribbon } from "./site-live";
 import { SHOWCASE } from "./showcase-page";
 import { MORE_CATEGORIES } from "@/data/products";
 import { brandCounts, countOf, usedCategories } from "@/data/totals";
 import { SocialLinks } from "./social";
 import { getDict, type Locale } from "@/lib/i18n";
-import { MARI, PHONE, STORES, TELEGRAM, telegramLink } from "@/lib/site";
+import { MARI, TELEGRAM, telegramLink } from "@/lib/site";
 import { Lines } from "./lines";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -64,18 +66,9 @@ export function Header({ lang }: { lang: Locale }) {
               <path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </a>
-          <ul className="flex h-9 min-w-0 items-center gap-x-4 overflow-hidden whitespace-nowrap md:order-1">
-            {t.nav.ribbon.map((r, i) => (
-              <li key={r} className={`items-center gap-4 ${["flex", "hidden sm:flex md:hidden lg:flex", "hidden sm:flex md:hidden xl:flex"][i]}`}>
-                {i > 0 ? <span className="text-[0.55rem] text-gold" aria-hidden>✦</span> : null}
-                {r}
-              </li>
-            ))}
-          </ul>
+          <Ribbon lang={lang} />
           <div className="flex shrink-0 items-center gap-3 md:order-3 md:justify-self-end">
-            <a href={`tel:${PHONE.tel}`} className="font-semibold tracking-wide text-gold hover:text-paper">
-              {PHONE.display}
-            </a>
+            <PhoneLink className="font-semibold tracking-wide text-gold hover:text-paper" />
             {/* на телефоне вход в админку — здесь, в шапке ему не хватает места */}
             <a href={`${BASE}/admin/`} className="grid size-7 place-items-center rounded-full text-paper/70 hover:text-gold sm:hidden" aria-label={t.nav.admin}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -93,7 +86,6 @@ export function Header({ lang }: { lang: Locale }) {
             items={navItems}
             sections={sections}
             labels={{ menu: t.nav.menu, close: t.nav.close, sections: t.nav.sections, admin: t.nav.admin, call: t.nav.call }}
-            phone={PHONE}
           />
           <Wordmark lang={lang} />
           <div className="ml-6">
@@ -102,6 +94,7 @@ export function Header({ lang }: { lang: Locale }) {
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
             <SearchButton lang={lang} className="hidden md:grid" />
             <FavoritesLink lang={lang} className="hidden md:grid" />
+            <Bell lang={lang} />
             <div className="hidden sm:block">
               <LangSwitch lang={lang} />
             </div>
@@ -169,39 +162,15 @@ export function Footer({ lang }: { lang: Locale }) {
         </div>
         <div>
           <p className="text-sm font-semibold">{t.stores.title}</p>
-          <ul className="mt-3 space-y-2 text-sm text-paper/70">
-            {STORES.map((s) => (
-              <li key={s.id}>
-                <a href={s.map} target="_blank" rel="noopener" className="hover:text-paper">
-                  {s.address[lang]}
-                </a>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-6 text-sm font-semibold">{t.contact.hours}</p>
-          <ul className="mt-3 space-y-1 text-sm text-paper/70">
-            {STORES.map((s) => (
-              <li key={s.id}>
-                {s.name[lang]}: {t.contact.everyDay} {t.contact.daily(...s.hours)}
-              </li>
-            ))}
-          </ul>
+          <FooterStores lang={lang} />
         </div>
         <div>
           <p className="text-sm font-semibold">{t.footer.order}</p>
           <ul className="mt-3 space-y-2 text-sm text-paper/70">
             <li>
-              <a href={`tel:${PHONE.tel}`} className="font-semibold text-paper hover:text-nude">
-                {PHONE.display}
-              </a>
+              <PhoneLink className="font-semibold text-paper hover:text-nude" />
             </li>
-            {TELEGRAM.managers.map((m) => (
-              <li key={m}>
-                <a href={telegramLink(m)} target="_blank" rel="noopener" className="hover:text-paper">
-                  @{m}
-                </a>
-              </li>
-            ))}
+            <ManagerLinks />
             <li>
               <a href={telegramLink(TELEGRAM.channel)} target="_blank" rel="noopener" className="hover:text-paper">
                 t.me/{TELEGRAM.channel}

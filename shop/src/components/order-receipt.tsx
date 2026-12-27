@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { ReceiptPrinter, type ReceiptLabels } from "@/components/ui/receipt-printer";
-import { getProduct } from "@/data/products";
+import { catalogBase, getProduct } from "@/data/products";
 import { getDict, type Locale } from "@/lib/i18n";
 import { receiptDate, receiptUrl, type ReceiptData } from "@/lib/receipt";
 import { STORES, formatPrice } from "@/lib/site";
@@ -51,7 +51,7 @@ export const RECEIPT_T = {
 /** Строки чека из сохранённого заказа */
 export function receiptItems(r: ReceiptData) {
   return r.i.map(([slug, variant, qty, price]) => {
-    const p = getProduct(slug);
+    const p = getProduct(slug) ?? catalogBase.find((x) => x.slug === slug); // товар могли скрыть после заказа
     return { name: p ? `${p.brand} ${p.name}` : slug, variant: variant ?? undefined, qty, price };
   });
 }
@@ -106,7 +106,6 @@ export function OrderReceipt({ receipt, lang, onClose }: { receipt: ReceiptData;
         date={receiptDate(receipt.d, lang)}
         info={[[lang === "ru" ? "Получение" : "Olish", receiptWhere(receipt)]]}
         qrValue={url}
-        mark="Beautybrand"
         labels={labels}
       />
       <div className="absolute left-4 top-4 z-50 flex gap-2">

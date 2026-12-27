@@ -12,7 +12,9 @@ import { priceLabel } from "@/lib/price";
 import { searchProducts } from "@/lib/search";
 import { byBrands } from "@/lib/showcase";
 import { setSearchOpen, useSearchOpen } from "@/lib/search-ui";
-import { TELEGRAM, telegramLink } from "@/lib/site";
+import { telegramLink } from "@/lib/site";
+import { useSite } from "@/lib/site-data";
+import { track } from "@/lib/track";
 import { Lines } from "./lines";
 
 const T = {
@@ -66,11 +68,24 @@ export function SearchDialog({ lang }: { lang: Locale }) {
   const t = T[lang];
   const d = getDict(lang);
   const open = useSearchOpen();
+  const { manager } = useSite();
   const pathname = usePathname();
   const ref = useRef<HTMLDialogElement>(null);
   const [q, setQ] = useState("");
   const extra = useExtraProducts();
   const found = useMemo(() => (q.trim() ? searchProducts([...extra, ...products], q) : []), [q, extra]);
+
+  // что ищут — в аналитику: когда перестали печатать на секунду с лишним, один раз за окно
+  const asked = useRef("");
+  useEffect(() => {
+    const text = q.trim().toLowerCase().slice(0, 60);
+    if (!open || text.length < 3 || text === asked.current) return;
+    const id = setTimeout(() => {
+      asked.current = text;
+      track("search", text);
+    }, 1200);
+    return () => clearTimeout(id);
+  }, [q, open]);
 
   // самые большие бренды, по алфавиту
   const brands = useMemo(
@@ -165,7 +180,7 @@ export function SearchDialog({ lang }: { lang: Locale }) {
               ) : (
                 <div className="flex flex-col items-start gap-4">
                   <p className="max-w-[52ch] text-cocoa"><Lines text={t.none} /></p>
-                  <a href={telegramLink(TELEGRAM.manager, t.askText(q.trim()))} target="_blank" rel="noopener" className="btn btn-primary">
+                  <a href={telegramLink(manager, t.askText(q.trim()))} target="_blank" rel="noopener" className="btn btn-primary">
                     <TelegramIcon />
                     {t.ask}
                   </a>

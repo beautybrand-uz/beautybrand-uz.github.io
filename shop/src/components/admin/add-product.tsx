@@ -1,87 +1,45 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ALL_CATEGORIES, BRANDS, getProduct, products, type Category } from "@/data/products";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ALL_CATEGORIES, type Category, type Variant } from "@/data/products";
 import type { ShopProductRow } from "@/lib/extra-products";
 import { dominantColor } from "@/lib/photo-color";
-import { formatPrice } from "@/lib/site";
-import { SB_KEY, SB_URL, rest } from "@/lib/supabase";
-import { StaffBadge, useMe } from "./staff";
+import { CATEGORY_RU, change, errorText, productUrl, slugify, sum, type Api, type Item } from "./data";
+import { compressImage } from "./image";
+import { StaffBadge } from "./staff";
 
-const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-const CATEGORY_RU: Record<Category, string> = {
-  makeup: "Макияж", skin: "Уход за лицом", hair: "Волосы", fragrance: "Парфюм", body: "Тело", tools: "Кисти", sets: "Наборы",
-  bags: "Косметички", tech: "Техника", accessories: "Аксессуары", home: "Для дома",
-};
+const MAX_PHOTOS = 6;
 
-/* ——— адрес товара из бренда и названия (латиница) ——— */
-const TR: Record<string, string> = {
-  а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "e", ж: "zh", з: "z", и: "i", й: "y", к: "k", л: "l", м: "m", н: "n", о: "o",
-  п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sch", ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya",
-  ў: "o", қ: "q", ғ: "g", ҳ: "h",
-};
-export function slugify(s: string) {
-  return s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .split("")
-    .map((c) => TR[c] ?? c)
-    .join("")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 100);
-}
-
-/** Сжимаем фото в браузере: длинная сторона до 1400 px, формат WebP; заодно берём цвет товара для витрины */
-async function toWebp(file: File): Promise<{ blob: Blob; color: string }> {
+/** Главный цвет товара: по нему сайт красит таблетку на витрине. Записываем в имя файла */
+async function mainColor(file: File): Promise<string> {
   const bmp = await createImageBitmap(file);
-  const k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement("canvas");
-  c.width = Math.round(bmp.width * k);
-  c.height = Math.round(bmp.height * k);
-  c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("webp"))), "image/webp", 0.86));
   const N = 48;
-  const small = document.createElement("canvas");
-  small.width = small.height = N;
-  const ctx = small.getContext("2d")!;
+  const c = document.createElement("canvas");
+  c.width = c.height = N;
+  const ctx = c.getContext("2d")!;
   ctx.fillStyle = "#fff"; // у PNG без фона
   ctx.fillRect(0, 0, N, N);
   ctx.drawImage(bmp, 0, 0, N, N);
-  return { blob, color: dominantColor(ctx.getImageData(0, 0, N, N).data, N, N) };
+  return dominantColor(ctx.getImageData(0, 0, N, N).data, N, N);
 }
 
 type Photo = { file?: File; url: string };
-
-/** Что редактируем: товар каталога (правка поверх него) или товар, добавленный через админку */
-export type EditTarget = {
-  slug: string;
-  isCatalog: boolean;
-  hasEdit: boolean;
-  product: {
-    brand: string;
-    name: string;
-    category: Category;
-    price: number;
-    oldPrice?: number;
-    variants?: { label: string; price: number }[];
-    usd?: { label: string; usd: number }[];
-    bottle?: string;
-    description: { ru: string; uz: string };
-    images: string[];
-  };
-  onDone: () => void;
-};
-type Row = { label: string; price: string };
+/** Вариант в форме: числа строкой, пока их набирают */
+type Row = { label: string; price: string; old: string; off: boolean };
+type UsdRow = { label: string; price: string };
 
 const num = (s: string) => Number(String(s).replace(/[^\d]/g, "")) || 0;
+/** 715000 → «715 000»: длинные цены легче проверить глазами */
+const spaced = (s: string) => {
+  const d = s.replace(/\D/g, "");
+  return d ? Number(d).toLocaleString("ru-RU") : "";
+};
 
-function Step({ n, title, hint, children }: { n: number; title: string; hint: string; children: React.ReactNode }) {
+function Step({ n, title, hint, children }: { n: number; title: string; hint: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="a-panel p-5 sm:p-6">
-      <div className="flex gap-4">
-        <span className="a-num grid size-8 shrink-0 place-items-center rounded-full border border-[var(--a-line-strong)] text-sm text-[var(--a-gold)]">{n}</span>
+      <div className="flex gap-4 max-sm:block">
+        <span className="a-num grid size-8 shrink-0 place-items-center rounded-full bg-[var(--a-soft)] text-sm font-semibold text-[var(--a-accent)] max-sm:mb-3">{n}</span>
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-xl">{title}</h2>
           <p className="mt-1 max-w-[70ch] text-sm leading-relaxed text-[var(--a-muted)]">{hint}</p>
@@ -92,13 +50,17 @@ function Step({ n, title, hint, children }: { n: number; title: string; hint: st
   );
 }
 
-function Field({ label, hint, error, children, id }: { label: string; hint?: string; error?: string; children: React.ReactNode; id: string }) {
+function Field({ label, hint, error, children, id }: { label: string; hint?: React.ReactNode; error?: string; children: React.ReactNode; id: string }) {
   return (
-    <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium">{label}</label>
+    <div className="min-w-0">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
+        {label}
+      </label>
       {children}
       {error ? (
-        <p className="mt-1.5 text-xs text-[var(--a-rose)]" role="alert">{error}</p>
+        <p className="mt-1.5 text-xs text-[var(--a-rose)]" role="alert">
+          {error}
+        </p>
       ) : hint ? (
         <p className="mt-1.5 text-xs text-[var(--a-muted)]">{hint}</p>
       ) : null}
@@ -106,58 +68,72 @@ function Field({ label, hint, error, children, id }: { label: string; hint?: str
   );
 }
 
-export function AddProduct({ token, demo, edit }: { token?: string; demo: boolean; edit?: EditTarget }) {
-  const e0 = edit?.product;
-  const me = useMe();
+/**
+ * Форма товара. edit — правка (товар каталога или добавленный в админке), copy — новый товар по образцу:
+ * всё, кроме фото, уже заполнено. Без них — пустая форма.
+ */
+export function AddProduct({ api, items, onSaved, edit, copy, onDone }: { api: Api; items: Item[]; onSaved: () => void; edit?: Item; copy?: Item; onDone?: () => void }) {
+  const e0 = edit ?? copy;
   const [brand, setBrand] = useState(e0?.brand ?? "");
   const [name, setName] = useState(e0?.name ?? "");
   const [category, setCategory] = useState<Category>(e0?.category ?? "makeup");
   const [mode, setMode] = useState<"sum" | "usd">(e0?.usd?.length ? "usd" : "sum");
-  const [price, setPrice] = useState(e0 && !e0.usd?.length && e0.price ? String(e0.price) : "");
-  const [oldPrice, setOldPrice] = useState(e0?.oldPrice ? String(e0.oldPrice) : "");
-  const [variants, setVariants] = useState<Row[]>(e0?.variants?.map((v) => ({ label: v.label, price: String(v.price) })) ?? []);
-  const [usd, setUsd] = useState<Row[]>(e0?.usd?.length ? e0.usd.map((u) => ({ label: u.label, price: String(u.usd) })) : [{ label: "100 ml", price: "" }]);
+  const [price, setPrice] = useState(e0 && !e0.usd?.length && e0.price ? spaced(String(e0.price)) : "");
+  const [oldPrice, setOldPrice] = useState(e0?.oldPrice ? spaced(String(e0.oldPrice)) : "");
+  const [variants, setVariants] = useState<Row[]>(
+    e0?.variants?.map((v) => ({ label: v.label, price: spaced(String(v.price)), old: v.old ? spaced(String(v.old)) : "", off: !!v.off })) ?? [],
+  );
+  const [usd, setUsd] = useState<UsdRow[]>(e0?.usd?.length ? e0.usd.map((u) => ({ label: u.label, price: String(u.usd) })) : [{ label: "Набор", price: "" }]);
   const [bottle, setBottle] = useState(e0?.bottle ?? "");
+  const [soldOut, setSoldOut] = useState(!!edit?.soldOut);
   const [descRu, setDescRu] = useState(e0?.description.ru ?? "");
-  const [descUz, setDescUz] = useState(e0?.description.uz ?? "");
-  const [photos, setPhotos] = useState<Photo[]>(e0?.images.map((url) => ({ url })) ?? []);
+  const [descUz, setDescUz] = useState(e0 && e0.description.uz !== e0.description.ru ? e0.description.uz : "");
+  const [photos, setPhotos] = useState<Photo[]>(edit?.images.map((url) => ({ url })) ?? []);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [message, setMessage] = useState("");
-  const [mine, setMine] = useState<ShopProductRow[]>([]);
+  const [part, setPart] = useState(0);
+  const [saved, setSaved] = useState("");
 
   const slug = edit ? edit.slug : slugify(`${brand} ${name}`);
-  const taken = !edit && (!!getProduct(slug) || mine.some((p) => p.slug === slug));
+  const twin = edit ? undefined : items.find((p) => p.slug === slug);
+  const brands = useMemo(() => [...new Set(items.map((p) => p.brand))].sort((a, b) => a.localeCompare(b)), [items]);
+  // парфюм продаёт Maison De Mari: раздел оставляем только товару, который в нём уже лежит
+  const categories = ALL_CATEGORIES.filter((c) => c !== "fragrance" || e0?.category === "fragrance");
+  const mine = useMemo(() => items.filter((p) => !p.inCatalog && !p.row?.deleted_at && !p.row?.gone).slice(0, 8), [items]);
 
-  const loadMine = useCallback(async () => {
-    if (demo || !token) return;
-    try {
-      setMine(await rest<ShopProductRow[]>("shop_products?select=*&order=created_at.desc", { token }));
-    } catch {
-      /* таблицы ещё нет — список пустой */
-    }
-  }, [demo, token]);
-  useEffect(() => {
-    loadMine();
-  }, [loadMine]);
+  // превью новых фото — ссылки на файлы в памяти; освобождаем их, когда форму закрыли
+  const urls = useRef<string[]>([]);
+  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
-  useEffect(() => () => photos.forEach((p) => p.file && URL.revokeObjectURL(p.url)), [photos]);
-
-  const variantRows = variants.filter((v) => v.label.trim());
-  const shownPrice = useMemo(() => {
+  const main = num(price);
+  const rows = variants.filter((v) => v.label.trim());
+  /** варианты для базы: пустая цена — как основная, старая цена — только если она больше новой */
+  const ready: Variant[] = rows.map((v) => {
+    const p = num(v.price) || main;
+    const old = num(v.old) || (!num(v.price) || num(v.price) === main ? num(oldPrice) : 0);
+    return { label: v.label.trim(), price: p, ...(old > p ? { old } : {}), ...(v.off ? { off: true } : {}) };
+  });
+  // цена на карточке — самый дешёвый вариант из тех, что есть
+  const inStock = ready.some((v) => !v.off) ? ready.filter((v) => !v.off) : ready;
+  const low = inStock.reduce<Variant | undefined>((a, b) => (a && a.price <= b.price ? a : b), undefined);
+  const cardPrice = low?.price ?? main;
+  const cardOld = low ? (low.old ?? 0) : num(oldPrice);
+  const shownPrice = (() => {
     if (mode === "usd") {
-      const list = usd.filter((u) => num(u.price)).map((u) => num(u.price));
-      return list.length ? `${list.length > 1 ? "от " : ""}${Math.min(...list)} $` : "— $";
+      const list = usd.map((u) => num(u.price)).filter(Boolean);
+      return list.length ? `${list.length > 1 ? "от " : ""}${Math.min(...list)} $` : "цена в $";
     }
-    const list = variantRows.map((v) => num(v.price)).filter(Boolean);
-    const base = list.length ? Math.min(...list) : num(price);
-    return base ? `${list.length > 1 && new Set(list).size > 1 ? "от " : ""}${formatPrice(base, "сум")}` : "— сум";
-  }, [mode, usd, variantRows, price]);
+    if (!cardPrice) return "Цена";
+    return `${new Set(ready.map((v) => v.price)).size > 1 ? "от " : ""}${sum(cardPrice)}`;
+  })();
 
   function addPhotos(files: FileList | null) {
     if (!files) return;
-    const list = [...files].filter((f) => f.type.startsWith("image/")).slice(0, 6 - photos.length);
-    setPhotos((p) => [...p, ...list.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
+    const list = [...files].filter((f) => f.type.startsWith("image/")).slice(0, MAX_PHOTOS - photos.length);
+    const next = list.map((file) => ({ file, url: URL.createObjectURL(file) }));
+    urls.current.push(...next.map((p) => p.url));
+    setPhotos((p) => [...p, ...next]);
   }
   const movePhoto = (i: number, d: -1 | 1) =>
     setPhotos((p) => {
@@ -172,237 +148,328 @@ export function AddProduct({ token, demo, edit }: { token?: string; demo: boolea
     const e: Record<string, string> = {};
     if (!brand.trim()) e.brand = "Укажите бренд, например «Dior».";
     if (!name.trim()) e.name = "Укажите название товара.";
-    if (taken) e.name = "Такой товар уже есть. Добавьте оттенок или объём в название.";
-    if (mode === "sum" && !num(price) && !variantRows.some((v) => num(v.price))) e.price = "Укажите цену в сумах.";
-    if (mode === "sum" && num(oldPrice) && num(oldPrice) <= num(price)) e.oldPrice = "Старая цена должна быть больше новой.";
-    if (mode === "usd" && !usd.some((u) => u.label.trim() && num(u.price))) e.usd = "Укажите хотя бы один объём и цену в долларах.";
+    else if (!slug) e.name = "В названии нужна хотя бы одна буква или цифра.";
+    if (twin) e.name = twin.row?.deleted_at ? "Такой товар лежит в архиве. Верните его оттуда или измените название." : "Такой товар уже есть. Добавьте в название оттенок или объём.";
+    if (mode === "sum") {
+      if (ready.length ? ready.some((v) => !v.price) : !main) e.price = ready.length ? "Укажите цену: она подставится вариантам без своей цены." : "Укажите цену в сумах.";
+      if (num(oldPrice) && num(oldPrice) <= main) e.oldPrice = "Старая цена должна быть больше новой.";
+      const labels = ready.map((v) => v.label.toLowerCase());
+      if (new Set(labels).size !== labels.length) e.variants = "Два варианта называются одинаково. Дайте им разные названия.";
+      if (variants.some((v) => !v.label.trim() && num(v.price))) e.variants = "У варианта есть цена, но нет названия.";
+      if (rows.some((v) => num(v.old) && num(v.old) <= (num(v.price) || main))) e.variants = "Старая цена варианта должна быть больше новой.";
+    } else if (!usd.some((u) => u.label.trim() && num(u.price))) e.usd = "Укажите хотя бы один вариант и цену в долларах.";
     if (!descRu.trim()) e.descRu = "Напишите описание хотя бы на русском.";
     if (!photos.length) e.photos = "Добавьте хотя бы одно фото.";
     setErrors(e);
-    return Object.keys(e).length === 0;
+    return !Object.keys(e).length;
   }
 
-  async function save() {
+  async function save(publish = true) {
     setMessage("");
+    setSaved("");
     if (!validate()) {
+      setState("error");
       setMessage("Исправьте поля, отмеченные выше.");
       return;
     }
-    if (demo || !token) {
-      setState("error");
-      setMessage(
-        edit
-          ? "Это демо: сохранять некуда. Подключите базу (supabase/products.sql), войдите в админку — и правки появятся на сайте сразу после сохранения."
-          : "Это демо: сохранять некуда. Подключите базу (supabase/products.sql), войдите в админку — и товар появится на сайте сразу после сохранения.",
-      );
-      return;
-    }
     setState("saving");
+    setPart(0);
+    const title = `«${brand.trim()} ${name.trim()}»`;
     try {
-      const urls: string[] = [];
-      for (let i = 0; i < photos.length; i++) {
-        const p = photos[i];
+      const fresh = photos.filter((p) => p.file).length;
+      const images: string[] = [];
+      let sent = 0;
+      for (const [i, p] of photos.entries()) {
         if (!p.file) {
-          urls.push(p.url);
+          images.push(p.url);
           continue;
         }
-        const { blob, color } = await toWebp(p.file);
-        const path = `${slug}/${Date.now()}-${i}-${color}.webp`;
-        // фото товаров каталога лежат на сайте: в правке они остаются ссылками, новые — грузятся в хранилище
-        const res = await fetch(`${SB_URL}/storage/v1/object/product-images/${path}`, {
-          method: "POST",
-          headers: { apikey: SB_KEY, Authorization: `Bearer ${token}`, "Content-Type": "image/webp", "x-upsert": "true" },
-          body: blob,
-        });
-        if (!res.ok) throw new Error(`photo ${res.status}`);
-        urls.push(`${SB_URL}/storage/v1/object/public/product-images/${path}`);
+        const [small, color] = await Promise.all([compressImage(p.file, 1400), mainColor(p.file)]);
+        images.push(await api.upload(small, slug, (x) => setPart((sent + x) / fresh), `${Date.now()}-${i}-${color}`));
+        sent += 1;
       }
-      const vs = variantRows.map((v) => ({ label: v.label.trim(), price: num(v.price) || num(price) }));
-      const row = {
-        slug,
+      const patch = {
         brand: brand.trim(),
         name: name.trim(),
         category,
-        boutique: false,
-        price: mode === "usd" ? 0 : vs.length ? Math.min(...vs.map((v) => v.price)) : num(price),
-        old_price: mode === "sum" && num(oldPrice) ? num(oldPrice) : null,
-        variants: mode === "sum" && vs.length ? vs : null,
+        price: mode === "usd" ? 0 : cardPrice,
+        old_price: mode === "sum" && cardOld > cardPrice ? cardOld : null,
+        variants: mode === "sum" && ready.length ? ready : null,
         usd: mode === "usd" ? usd.filter((u) => u.label.trim() && num(u.price)).map((u) => ({ label: u.label.trim(), usd: num(u.price) })) : null,
-        bottle: mode === "sum" && bottle.trim() ? bottle.trim() : null,
+        bottle: mode === "sum" && bottle.trim() ? bottle.trim().slice(0, 120) : null,
         description_ru: descRu.trim(),
         description_uz: descUz.trim(),
-        images: urls,
-        published: true,
+        images,
+        sold_out: soldOut,
       };
       if (edit) {
-        // правка: запись с этим адресом создаётся или обновляется (у товара каталога — поверх него)
-        await rest("shop_products?on_conflict=slug", {
-          method: "POST",
-          token,
-          headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-          body: JSON.stringify(row),
-        });
-        setState("saved");
-        setMessage(`Изменения «${brand.trim()} ${name.trim()}» сохранены${me ? ` — ${me}` : ""} и уже видны на сайте.`);
-        return;
+        await api.saveProducts([change(edit, patch)]);
+        // убранные из товара фото больше нигде не нужны
+        void api.removeFiles(edit.images.filter((u) => !images.includes(u)));
+        setPhotos(images.map((url) => ({ url })));
+        setMessage(`Изменения в ${title} сохранены${edit.hidden ? ". Товар скрыт, на сайте его пока нет." : " и уже видны на сайте."}`);
+      } else {
+        await api.saveProducts([{ slug, patch: {}, base: { slug, boutique: false, published: publish, ...patch } as ShopProductRow }]);
+        setMessage(publish ? `Товар ${title} добавлен и уже виден на сайте.` : `Товар ${title} сохранён скрытым. Показать его можно в разделе «Товары».`);
+        if (publish) setSaved(slug);
+        setName("");
+        setPrice("");
+        setOldPrice("");
+        setVariants([]);
+        setBottle("");
+        setDescRu("");
+        setDescUz("");
+        setPhotos([]);
+        setSoldOut(false);
+        window.scrollTo({ top: 0, behavior: "smooth" });
       }
-      await rest("shop_products", { method: "POST", token, headers: { Prefer: "return=minimal" }, body: JSON.stringify(row) });
+      setErrors({});
       setState("saved");
-      setMessage(`Товар «${brand.trim()} ${name.trim()}» добавлен${me ? ` — ${me}` : ""} и уже виден на сайте.`);
-      setBrand(""); setName(""); setPrice(""); setOldPrice(""); setVariants([]); setBottle(""); setDescRu(""); setDescUz(""); setPhotos([]);
-      loadMine();
+      onSaved();
     } catch (e) {
       setState("error");
-      setMessage(`Не удалось сохранить (${e instanceof Error ? e.message : "ошибка"}). Проверьте интернет и что выполнен файл supabase/products.sql, затем нажмите «Опубликовать» ещё раз.`);
+      setMessage(errorText(e, "Товар не сохранился."));
     }
   }
 
-  async function patch(row: ShopProductRow, change: Partial<ShopProductRow> | "delete") {
-    if (!token) return;
-    if (change === "delete") {
-      setMine((m) => m.filter((r) => r.slug !== row.slug));
-      await rest(`shop_products?slug=eq.${row.slug}`, { method: "DELETE", token, headers: { Prefer: "return=minimal" } }).catch(() => loadMine());
-    } else {
-      setMine((m) => m.map((r) => (r.slug === row.slug ? { ...r, ...change } : r)));
-      await rest(`shop_products?slug=eq.${row.slug}`, { method: "PATCH", token, headers: { Prefer: "return=minimal" }, body: JSON.stringify(change) }).catch(() => loadMine());
-    }
-  }
-
-  const rowEditor = (rows: Row[], set: (r: Row[]) => void, unit: string, labelPh: string) => (
-    <div className="space-y-2">
-      {rows.map((r, i) => (
-        <div key={i} className="flex gap-2">
-          <input className="a-input" placeholder={labelPh} value={r.label} aria-label="Вариант" onChange={(e) => set(rows.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
-          <input className="a-input a-num max-w-44" inputMode="numeric" placeholder={`Цена, ${unit}`} value={r.price} aria-label={`Цена, ${unit}`} onChange={(e) => set(rows.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} />
-          <button type="button" className="a-btn a-btn-quiet shrink-0" onClick={() => set(rows.filter((_, j) => j !== i))} aria-label="Убрать вариант">
-            ✕
-          </button>
-        </div>
-      ))}
-      <button type="button" className="a-btn a-btn-line" onClick={() => set([...rows, { label: "", price: "" }])}>
-        + Добавить вариант
-      </button>
-    </div>
-  );
-
-  async function resetEdit() {
-    if (!edit || demo || !token) return;
+  async function reset() {
+    if (!edit || !confirm(`Вернуть «${edit.brand} ${edit.name}» как в каталоге?\n\nВсе ваши правки этого товара пропадут.`)) return;
     setState("saving");
     try {
-      await rest(`shop_products?slug=eq.${edit.slug}`, { method: "DELETE", token, headers: { Prefer: "return=minimal" } });
-      edit.onDone();
-    } catch {
+      await api.deleteProduct(edit.slug);
+      onSaved();
+      onDone?.();
+    } catch (e) {
       setState("error");
-      setMessage("Не удалось вернуть исходный вид. Проверьте интернет и попробуйте ещё раз.");
+      setMessage(errorText(e, "Не удалось вернуть исходный вид."));
     }
   }
+
+  const setRow = (i: number, p: Partial<Row>) => setVariants(variants.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const note = message ? (
+    <p
+      className="rounded-xl px-4 py-3 text-sm"
+      style={{ color: state === "saved" ? "var(--a-green)" : "var(--a-rose)", background: "color-mix(in srgb, currentColor 10%, transparent)" }}
+      role="status"
+    >
+      {message}
+      {saved ? (
+        <a href={productUrl(saved)} target="_blank" rel="noopener" className="ml-2 font-semibold underline underline-offset-4">
+          Открыть на сайте
+        </a>
+      ) : null}
+    </p>
+  ) : null;
 
   return (
     <>
       <div className="mb-6">
-        {edit ? (
-          <>
-            <button type="button" onClick={edit.onDone} className="a-btn a-btn-quiet -ml-3 mb-2">
-              ← К товарам
-            </button>
-            <h1 className="font-display text-3xl font-medium sm:text-4xl">Редактировать товар</h1>
-            <p className="mt-2 max-w-[70ch] text-sm leading-relaxed text-[var(--a-muted)]">
-              {edit.isCatalog
-                ? "Это товар из каталога. Ваши правки сохранятся поверх него и сразу появятся на сайте — в карточке, на странице товара и в корзине. Вернуть исходный вид можно кнопкой внизу."
-                : "Товар, добавленный через админку. Измените что нужно и нажмите «Сохранить изменения» — сайт обновится сразу."}
-            </p>
-          </>
-        ) : (
-          <>
-            <h1 className="font-display text-3xl font-medium sm:text-4xl">Добавить товар</h1>
-            <p className="mt-2 max-w-[70ch] text-sm leading-relaxed text-[var(--a-muted)]">
-              Заполните пять шагов — справа сразу видно, как карточка будет выглядеть на сайте. После «Опубликовать» товар появляется в каталоге, в своём
-              разделе и в поиске без пересборки сайта.
-            </p>
-          </>
-        )}
+        {onDone ? (
+          <button type="button" onClick={onDone} className="a-btn a-btn-quiet -ml-3 mb-2">
+            ← К товарам
+          </button>
+        ) : null}
+        <h1 className="font-display text-3xl font-medium sm:text-4xl">{edit ? "Редактировать товар" : copy ? "Новый товар по образцу" : "Добавить товар"}</h1>
+        <p className="mt-2 max-w-[70ch] text-sm leading-relaxed text-[var(--a-muted)]">
+          {edit
+            ? edit.inCatalog
+              ? "Правки сразу появятся на сайте: на карточке, на странице товара и в корзине. Вернуть всё как было можно кнопкой внизу."
+              : "Этот товар добавлен через админку. Измените что нужно и сохраните, сайт обновится сразу."
+            : copy
+              ? "Всё, кроме фото, уже заполнено. Поменяйте название, добавьте фото и опубликуйте."
+              : "Заполните пять шагов. Рядом видно, как карточка будет выглядеть на сайте. После публикации товар сразу появится в каталоге, в своём разделе и в поиске."}
+        </p>
       </div>
+      {state === "saved" && !edit ? <div className="mb-4">{note}</div> : null}
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <form className="space-y-4" noValidate onSubmit={(e) => { e.preventDefault(); save(); }}>
-          <Step n={1} title="Основное" hint="Бренд и название пишите латиницей, как на упаковке. Если у товара есть оттенок или объём, который нельзя выбрать, добавьте его в название: «Glow Stick 012 Rosewood».">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <form
+          className="min-w-0 space-y-4"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <Step n={1} title="Основное" hint="Бренд и название пишите латиницей, как на упаковке. Если оттенок или объём один, добавьте его в название: «Glow Stick 012 Rosewood».">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field id="ap-brand" label="Бренд" hint="Начните вводить — появятся бренды, которые уже есть на сайте." error={errors.brand}>
-                <input id="ap-brand" className="a-input" list="ap-brands" value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Dior" aria-invalid={!!errors.brand} />
-                <datalist id="ap-brands">{BRANDS.map((b) => <option key={b} value={b} />)}</datalist>
+              <Field id="ap-brand" label="Бренд" hint="Начните вводить, и появятся бренды, которые уже есть на сайте." error={errors.brand}>
+                <input id="ap-brand" className="a-input" list="ap-brands" value={brand} maxLength={60} onChange={(e) => setBrand(e.target.value)} placeholder="Dior" aria-invalid={!!errors.brand} />
+                <datalist id="ap-brands">
+                  {brands.map((b) => (
+                    <option key={b} value={b} />
+                  ))}
+                </datalist>
               </Field>
-              <Field id="ap-name" label="Название" error={errors.name} hint={edit ? "Адрес страницы при правке не меняется." : slug ? `Адрес страницы: /item/?p=${slug}` : undefined}>
-                <input id="ap-name" className="a-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Glow Stick 012 Rosewood" aria-invalid={!!errors.name} />
+              <Field id="ap-name" label="Название" error={errors.name} hint={edit ? "Адрес страницы при правке не меняется." : undefined}>
+                <input id="ap-name" className="a-input" value={name} maxLength={140} onChange={(e) => setName(e.target.value)} placeholder="Glow Stick 012 Rosewood" aria-invalid={!!errors.name} />
               </Field>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field id="ap-cat" label="Раздел" hint="Где товар будет на сайте: «Макияж», «Уход за лицом» и т. д.">
+              <Field id="ap-cat" label="Раздел" hint="В каком разделе каталога стоит товар.">
                 <select id="ap-cat" className="a-input" value={category} onChange={(e) => setCategory(e.target.value as Category)}>
-                  {ALL_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_RU[c]}</option>)}
+                  {categories.map((c) => (
+                    <option key={c} value={c}>
+                      {CATEGORY_RU[c]}
+                    </option>
+                  ))}
                 </select>
               </Field>
+              <div>
+                <p className="mb-1.5 text-sm font-medium">Наличие</p>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Наличие">
+                  {[false, true].map((x) => (
+                    <button key={String(x)} type="button" aria-pressed={soldOut === x} onClick={() => setSoldOut(x)} className="a-tab a-pill min-h-[2.9rem]">
+                      {x ? "Нет в наличии" : "В наличии"}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           </Step>
 
-          <Step n={2} title="Цена и варианты" hint="Цены — в сумах, только цифры (пробелы можно). Варианты — это то, что покупатель выбирает: оттенок, объём распива. Если у вариантов разная цена, на карточке будет «от …». Флаконы под заказ продаются в долларах и заказываются через Telegram.">
-            <div className="flex gap-1.5" role="group" aria-label="Как продаётся">
-              <button type="button" aria-pressed={mode === "sum"} onClick={() => setMode("sum")} className="a-tab rounded-full border border-[var(--a-line)] px-3.5 py-1.5 text-sm text-[var(--a-muted)]">В наличии, в сумах</button>
-              <button type="button" aria-pressed={mode === "usd"} onClick={() => setMode("usd")} className="a-tab rounded-full border border-[var(--a-line)] px-3.5 py-1.5 text-sm text-[var(--a-muted)]">Флакон под заказ, в $</button>
+          <Step
+            n={2}
+            title="Цена и варианты"
+            hint="Вариант — это то, что покупатель выбирает: оттенок помады, объём крема, размер кисти. Если цены разные, на карточке будет «от …». Дорогую технику и наборы под заказ можно продавать в долларах: такие заказы идут через Telegram."
+          >
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Как продаётся">
+              <button type="button" aria-pressed={mode === "sum"} onClick={() => setMode("sum")} className="a-tab a-pill">
+                В магазине, в сумах
+              </button>
+              <button type="button" aria-pressed={mode === "usd"} onClick={() => setMode("usd")} className="a-tab a-pill">
+                Под заказ, в долларах
+              </button>
             </div>
             {mode === "sum" ? (
               <>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field id="ap-price" label="Цена, сум" error={errors.price} hint="Например: 715 000">
-                    <input id="ap-price" className="a-input a-num" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="715 000" aria-invalid={!!errors.price} />
+                  <Field id="ap-price" label="Цена, сум" error={errors.price} hint={rows.length ? "Подставится вариантам, у которых цена не указана." : undefined}>
+                    <input id="ap-price" className="a-input a-num" inputMode="numeric" value={price} onChange={(e) => setPrice(spaced(e.target.value))} placeholder="715 000" aria-invalid={!!errors.price} />
                   </Field>
-                  <Field id="ap-old" label="Старая цена, сум (для скидки)" error={errors.oldPrice} hint="Оставьте пустым, если скидки нет. Скидка в % посчитается сама.">
-                    <input id="ap-old" className="a-input a-num" inputMode="numeric" value={oldPrice} onChange={(e) => setOldPrice(e.target.value)} placeholder="—" aria-invalid={!!errors.oldPrice} />
+                  <Field id="ap-old" label="Старая цена, сум (для скидки)" error={errors.oldPrice} hint="Пусто, если скидки нет. Процент посчитается сам.">
+                    <input id="ap-old" className="a-input a-num" inputMode="numeric" value={oldPrice} onChange={(e) => setOldPrice(spaced(e.target.value))} aria-invalid={!!errors.oldPrice} />
                   </Field>
                 </div>
                 <div>
-                  <p className="mb-1.5 text-sm font-medium">Варианты (необязательно)</p>
-                  <p className="mb-2 text-xs text-[var(--a-muted)]">Оттенки: «Bare Rose», «Bare Peach». Распив: «5 ml» 235 000, «10 ml» 470 000. Пустая цена = основная цена.</p>
-                  {rowEditor(variants, setVariants, "сум", "5 ml или название оттенка")}
+                  <p className="text-sm font-medium">Варианты (необязательно)</p>
+                  <p className="mb-2 mt-1 text-xs text-[var(--a-muted)]">Например, оттенки «Bare Rose» и «Bare Peach» или объёмы «30 ml» и «50 ml». Закончился один оттенок? Снимите с него «Есть».</p>
+                  {errors.variants ? (
+                    <p className="mb-2 text-xs text-[var(--a-rose)]" role="alert">
+                      {errors.variants}
+                    </p>
+                  ) : null}
+                  <div className="space-y-2">
+                    {variants.map((v, i) => (
+                      <div key={i} className="grid grid-cols-2 gap-2 rounded-2xl border border-[var(--a-line)] p-2 md:grid-cols-[minmax(0,1fr)_8.5rem_8.5rem_auto_auto] md:border-0 md:p-0">
+                        <input className="a-input max-md:col-span-2" placeholder="Оттенок или объём" value={v.label} maxLength={80} aria-label={`Вариант ${i + 1}: название`} onChange={(e) => setRow(i, { label: e.target.value })} />
+                        <input className="a-input a-num" inputMode="numeric" placeholder="Цена" value={v.price} aria-label={`Вариант ${i + 1}: цена, сум`} onChange={(e) => setRow(i, { price: spaced(e.target.value) })} />
+                        <input className="a-input a-num" inputMode="numeric" placeholder="Старая цена" value={v.old} aria-label={`Вариант ${i + 1}: старая цена, сум`} onChange={(e) => setRow(i, { old: spaced(e.target.value) })} />
+                        <label className="flex min-h-[2.9rem] cursor-pointer items-center gap-2 px-2 text-sm">
+                          <input type="checkbox" className="a-check" checked={!v.off} onChange={(e) => setRow(i, { off: !e.target.checked })} />
+                          Есть
+                        </label>
+                        <button type="button" className="a-btn a-btn-quiet min-h-[2.9rem] md:px-3" onClick={() => setVariants(variants.filter((_, j) => j !== i))} aria-label={`Убрать вариант ${i + 1}`}>
+                          <span aria-hidden>✕</span>
+                          <span className="md:hidden">Убрать</span>
+                        </button>
+                      </div>
+                    ))}
+                    <button type="button" className="a-btn a-btn-line" onClick={() => setVariants([...variants, { label: "", price: "", old: "", off: false }])}>
+                      + Добавить вариант
+                    </button>
+                  </div>
                 </div>
-                <Field id="ap-bottle" label="Полный флакон под заказ (необязательно)" hint="Только для распива: «100 ml — 250 $». Покажется строкой под ценой.">
-                  <input id="ap-bottle" className="a-input" value={bottle} onChange={(e) => setBottle(e.target.value)} placeholder="100 ml — 250 $" />
+                <Field id="ap-bottle" label="Что ещё можно заказать (необязательно)" hint="Строка под ценой. Например, большой объём, который привозите под заказ.">
+                  <input id="ap-bottle" className="a-input" value={bottle} maxLength={120} onChange={(e) => setBottle(e.target.value)} placeholder="Объём 1000 ml, 90 $" />
                 </Field>
               </>
             ) : (
               <div>
-                {errors.usd ? <p className="mb-2 text-xs text-[var(--a-rose)]" role="alert">{errors.usd}</p> : null}
-                {rowEditor(usd, setUsd, "$", "100 ml")}
+                {errors.usd ? (
+                  <p className="mb-2 text-xs text-[var(--a-rose)]" role="alert">
+                    {errors.usd}
+                  </p>
+                ) : null}
+                <div className="space-y-2">
+                  {usd.map((r, i) => (
+                    <div key={i} className="flex gap-2">
+                      <input className="a-input" placeholder="Набор, цвет или объём" value={r.label} maxLength={80} aria-label={`Вариант ${i + 1}: название`} onChange={(e) => setUsd(usd.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
+                      <input className="a-input a-num max-w-32" inputMode="numeric" placeholder="Цена, $" value={r.price} aria-label={`Вариант ${i + 1}: цена, $`} onChange={(e) => setUsd(usd.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} />
+                      <button type="button" className="a-btn a-btn-quiet shrink-0 px-3" onClick={() => setUsd(usd.filter((_, j) => j !== i))} aria-label={`Убрать вариант ${i + 1}`}>
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                  <button type="button" className="a-btn a-btn-line" onClick={() => setUsd([...usd, { label: "", price: "" }])}>
+                    + Добавить вариант
+                  </button>
+                </div>
               </div>
             )}
           </Step>
 
-          <Step n={3} title="Описание" hint="2–3 предложения: что это, какой эффект, кому подходит. Для ароматов — ноты и характер шлейфа. Без эмодзи и номеров Telegram — кнопки заказа уже есть на странице.">
+          <Step n={3} title="Описание" hint="Два-три предложения: что это, какой эффект, кому подходит. Каждое предложение сайт сам поставит на новую строку. Эмодзи и ссылки не нужны: кнопки заказа на странице уже есть.">
             <Field id="ap-ru" label="По-русски" error={errors.descRu}>
-              <textarea id="ap-ru" className="a-input min-h-28 resize-y" maxLength={2000} value={descRu} onChange={(e) => setDescRu(e.target.value)} placeholder="Кремовые румяна-стик. Подстраиваются под pH кожи и дают естественный розово-древесный оттенок." aria-invalid={!!errors.descRu} />
+              <textarea
+                id="ap-ru"
+                className="a-input min-h-28 resize-y"
+                maxLength={2000}
+                value={descRu}
+                onChange={(e) => setDescRu(e.target.value)}
+                placeholder="Кремовые румяна-стик. Подстраиваются под pH кожи и дают естественный розово-древесный оттенок."
+                aria-invalid={!!errors.descRu}
+              />
             </Field>
-            <Field id="ap-uz" label="O‘zbekcha (необязательно)" hint="Если оставить пустым, узбекская версия сайта покажет русское описание.">
+            <Field id="ap-uz" label="По-узбекски (необязательно)" hint="Если оставить пустым, узбекская версия сайта покажет русское описание.">
               <textarea id="ap-uz" className="a-input min-h-28 resize-y" maxLength={2000} value={descUz} onChange={(e) => setDescUz(e.target.value)} />
             </Field>
           </Step>
 
-          <Step n={4} title="Фото" hint="До 6 фото. Первое — главное, оно на карточке в каталоге. Лучше всего: вертикальное 4:5 или квадрат, от 1000 px, светлый фон, без надписей и цен поверх фото. Фото сжимаются автоматически.">
-            <label className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed p-6 text-center text-sm ${errors.photos ? "border-[var(--a-rose)]" : "border-[var(--a-line-strong)]"} hover:border-[var(--a-gold)]`}>
-              <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
-              <span className="font-medium">Выбрать фото</span>
-              <span className="text-xs text-[var(--a-muted)]">JPG, PNG или WebP · можно несколько сразу</span>
-            </label>
-            {errors.photos ? <p className="text-xs text-[var(--a-rose)]" role="alert">{errors.photos}</p> : null}
+          <Step n={4} title="Фото" hint={`До ${MAX_PHOTOS} фото. Первое — главное, оно стоит на карточке. Лучше всего вертикальное или квадратное фото на светлом фоне, без надписей и цен. Сожмутся фото сами.`}>
+            {photos.length < MAX_PHOTOS ? (
+              <label
+                className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-dashed p-6 text-center text-sm transition-colors hover:border-[var(--a-accent)] ${errors.photos ? "border-[var(--a-rose)]" : "border-[var(--a-line-strong)]"}`}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  addPhotos(e.dataTransfer.files);
+                }}
+              >
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="sr-only"
+                  onChange={(e) => {
+                    addPhotos(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+                <span className="font-medium">Выбрать фото или перетащить сюда</span>
+                <span className="text-xs text-[var(--a-muted)]">Можно несколько сразу, ещё {MAX_PHOTOS - photos.length}</span>
+              </label>
+            ) : null}
+            {errors.photos ? (
+              <p className="text-xs text-[var(--a-rose)]" role="alert">
+                {errors.photos}
+              </p>
+            ) : null}
             {photos.length ? (
               <ul className="grid grid-cols-3 gap-3 sm:grid-cols-6">
                 {photos.map((p, i) => (
                   <li key={p.url} className="group relative aspect-[4/5] overflow-hidden rounded-xl bg-[var(--a-raised)]">
                     {/* eslint-disable-next-line @next/next/no-img-element -- локальное превью */}
                     <img src={p.url} alt="" className="size-full object-cover" />
-                    {i === 0 ? <span className="absolute left-1.5 top-1.5 rounded-full bg-[var(--a-gold)] px-2 py-0.5 text-[0.65rem] font-bold text-[var(--a-on-gold)]">Главное</span> : null}
-                    <span className="absolute inset-x-1 bottom-1 flex justify-between gap-1">
-                      <button type="button" className="rounded-full bg-black/60 px-2 text-xs text-white" onClick={() => movePhoto(i, -1)} aria-label="Левее">←</button>
-                      <button type="button" className="rounded-full bg-black/60 px-2 text-xs text-white" onClick={() => setPhotos((ph) => ph.filter((_, j) => j !== i))} aria-label="Убрать фото">✕</button>
-                      <button type="button" className="rounded-full bg-black/60 px-2 text-xs text-white" onClick={() => movePhoto(i, 1)} aria-label="Правее">→</button>
+                    {i === 0 ? <span className="absolute left-1.5 top-1.5 rounded-full bg-[var(--a-accent)] px-2 py-0.5 text-[0.65rem] font-bold text-[var(--a-on-accent)]">Главное</span> : null}
+                    <span className="absolute inset-x-1 bottom-1 flex justify-between gap-1 text-white">
+                      <button type="button" className="grid size-7 place-items-center rounded-full bg-black/60 text-xs disabled:opacity-0" onClick={() => movePhoto(i, -1)} disabled={i === 0} aria-label={`Фото ${i + 1}: левее`}>
+                        ←
+                      </button>
+                      <button type="button" className="grid size-7 place-items-center rounded-full bg-black/60 text-xs" onClick={() => setPhotos((ph) => ph.filter((_, j) => j !== i))} aria-label={`Убрать фото ${i + 1}`}>
+                        ✕
+                      </button>
+                      <button type="button" className="grid size-7 place-items-center rounded-full bg-black/60 text-xs disabled:opacity-0" onClick={() => movePhoto(i, 1)} disabled={i === photos.length - 1} aria-label={`Фото ${i + 1}: правее`}>
+                        →
+                      </button>
                     </span>
                   </li>
                 ))}
@@ -410,92 +477,94 @@ export function AddProduct({ token, demo, edit }: { token?: string; demo: boolea
             ) : null}
           </Step>
 
-          <Step n={5} title={edit ? "Проверка и сохранение" : "Проверка и публикация"} hint={edit ? "Проверьте превью справа и сохраните — изменения сразу появятся на сайте." : "Проверьте превью справа: бренд, название, цену и главное фото. После публикации товар можно скрыть или удалить в списке ниже."}>
-            {message ? (
-              <p className={`rounded-xl px-4 py-3 text-sm ${state === "saved" ? "bg-[rgba(143,193,154,0.12)] text-[var(--a-green)]" : "bg-[rgba(210,122,143,0.1)] text-[var(--a-rose)]"}`} role="status">
-                {message}
-              </p>
+          <Step n={5} title={edit ? "Проверка и сохранение" : "Проверка и публикация"} hint={edit ? "Проверьте карточку и сохраните. Изменения сразу появятся на сайте." : "Проверьте карточку: бренд, название, цену и главное фото. Если товар ещё не приехал, сохраните его скрытым."}>
+            {state === "saved" && !edit ? null : note}
+            {state === "saving" ? (
+              <div className="h-1.5 overflow-hidden rounded-full bg-[var(--a-raised)]" role="progressbar" aria-label="Загрузка фото" aria-valuenow={Math.round(part * 100)} aria-valuemin={0} aria-valuemax={100}>
+                <span className="block h-full origin-left rounded-full bg-[var(--a-accent)] transition-transform duration-200" style={{ transform: `scaleX(${Math.max(0.05, part)})` }} />
+              </div>
             ) : null}
             <div className="flex flex-wrap gap-2">
               <button type="submit" className="a-btn a-btn-gold" disabled={state === "saving"}>
-                {state === "saving" ? (edit ? "Сохраняем…" : "Публикуем…") : edit ? "Сохранить изменения" : "Опубликовать товар"}
+                {state === "saving" ? "Сохраняем…" : edit ? "Сохранить изменения" : "Опубликовать товар"}
               </button>
               {edit ? (
-                <button type="button" className="a-btn a-btn-line" onClick={edit.onDone}>
-                  {state === "saved" ? "Готово" : "Отмена"}
+                <>
+                  <button type="button" className="a-btn a-btn-line" onClick={onDone}>
+                    {state === "saved" ? "Готово" : "Отмена"}
+                  </button>
+                  <a className="a-btn a-btn-quiet" href={productUrl(edit.slug)} target="_blank" rel="noopener">
+                    Открыть на сайте
+                  </a>
+                  {edit.inCatalog && edit.row ? (
+                    <button type="button" className="a-btn a-btn-quiet hover:!text-[var(--a-rose)]" onClick={reset} disabled={state === "saving"}>
+                      Вернуть как в каталоге
+                    </button>
+                  ) : null}
+                </>
+              ) : (
+                <button type="button" className="a-btn a-btn-line" onClick={() => void save(false)} disabled={state === "saving"}>
+                  Сохранить скрытым
                 </button>
-              ) : null}
-              {edit?.isCatalog && edit.hasEdit ? (
-                <button type="button" className="a-btn a-btn-quiet hover:!text-[var(--a-rose)]" onClick={resetEdit} disabled={state === "saving"}>
-                  Вернуть как в каталоге
-                </button>
-              ) : null}
+              )}
             </div>
           </Step>
         </form>
 
         {/* превью карточки — как на сайте */}
-        <aside className="xl:sticky xl:top-6">
+        <aside className="max-w-80 xl:sticky xl:top-6">
           <p className="mb-2 text-sm text-[var(--a-muted)]">Так карточка будет выглядеть в каталоге</p>
-          <div className="rounded-2xl bg-[#f9f7f0] p-4 text-[#2a1a15]">
-            <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-[#f1ebe2]">
+          <div className="rounded-3xl border border-[#e2d7cb] bg-[#f9f7f0] p-4 text-[#2a1a15]">
+            <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#f1ebe2]">
               {photos[0] ? (
                 // eslint-disable-next-line @next/next/no-img-element -- превью
-                <img src={photos[0].url} alt="" className="size-full object-cover" />
+                <img src={photos[0].url} alt="" className={`size-full object-cover ${soldOut ? "opacity-60" : ""}`} />
               ) : (
                 <span className="grid size-full place-items-center text-sm text-[#6e5045]">Главное фото</span>
               )}
-              {mode === "sum" && num(oldPrice) > num(price) && num(price) ? (
-                <span className="absolute left-2.5 top-2.5 rounded-full bg-[#f9f7f0] px-2 py-0.5 text-xs font-semibold text-[#a3425a]">
-                  −{Math.round((1 - num(price) / num(oldPrice)) * 100)}%
-                </span>
-              ) : null}
+              <span className="absolute left-2.5 top-2.5 flex flex-wrap gap-1">
+                {mode === "sum" && cardOld > cardPrice && cardPrice ? (
+                  <span className="rounded-full bg-[#f9f7f0] px-2 py-0.5 text-xs font-semibold text-[#a3425a]">−{Math.round((1 - cardPrice / cardOld) * 100)}%</span>
+                ) : null}
+                {soldOut ? <span className="rounded-full bg-[#2a1a15] px-2 py-0.5 text-xs font-semibold text-[#f9f7f0]">Нет в наличии</span> : null}
+              </span>
             </div>
             <p className="mt-3 text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-[#6e5045]">{brand || "Бренд"}</p>
             <p className="mt-1 font-semibold leading-snug tracking-[-0.015em]">{name || "Название товара"}</p>
             <p className="mt-3 flex flex-wrap items-center gap-2">
               <span className="tag">{shownPrice}</span>
-              {mode === "sum" && num(oldPrice) ? <s className="text-xs text-[#6e5045]">{formatPrice(num(oldPrice), "сум")}</s> : null}
+              {mode === "sum" && cardOld > cardPrice ? <s className="text-xs text-[#6e5045]">{sum(cardOld)}</s> : null}
             </p>
             <p className="mt-3 text-xs text-[#6e5045]">
               {CATEGORY_RU[category]}
-              {variantRows.length ? ` · вариантов: ${variantRows.length}` : ""}
+              {rows.length ? ` · вариантов: ${rows.length}` : ""}
             </p>
           </div>
         </aside>
       </div>
 
-      {edit ? null : (
-      <section className="mt-10">
-        <h2 className="mb-3 font-display text-xl">Добавленные через админку</h2>
-        {demo ? (
-          <p className="a-panel px-5 py-6 text-sm text-[var(--a-muted)]">В демо список пуст. Здесь будут товары, которые вы опубликуете.</p>
-        ) : mine.length ? (
+      {!edit && !copy && mine.length ? (
+        <section className="mt-10">
+          <h2 className="mb-3 font-display text-xl">Последние добавленные</h2>
           <ul className="a-panel divide-y divide-[var(--a-line)]">
-            {mine.filter((r) => !products.some((p) => p.slug === r.slug)).map((r) => (
-              <li key={r.slug} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
-                {r.images[0] ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- превью
-                  <img src={r.images[0]} alt="" className="size-11 rounded-lg object-cover" />
-                ) : null}
+            {mine.map((p) => (
+              <li key={p.slug} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
+                {/* eslint-disable-next-line @next/next/no-img-element -- превью */}
+                <img src={p.images[0]} alt="" className="size-11 rounded-lg object-cover" />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-xs text-[var(--a-muted)]">{r.brand}</span>
-                  <span className="block truncate">{r.name}</span>
+                  <span className="block text-xs text-[var(--a-muted)]">{p.brand}</span>
+                  <span className="block truncate">{p.name}</span>
                 </span>
-                <StaffBadge name={r.created_by} action="добавила" />
-                {r.updated_by && r.updated_by !== r.created_by ? <StaffBadge name={r.updated_by} action="правила" /> : null}
-                <span className={r.published ? "a-chip text-[var(--a-green)]" : "a-chip text-[var(--a-muted)]"}>{r.published ? "На сайте" : "Скрыт"}</span>
-                <a className="a-btn a-btn-quiet" href={`${BASE}/ru/item/?p=${r.slug}`} target="_blank" rel="noopener">Открыть</a>
-                <button type="button" className="a-btn a-btn-line" onClick={() => patch(r, { published: !r.published })}>{r.published ? "Скрыть" : "Показать"}</button>
-                <button type="button" className="a-btn a-btn-quiet hover:!text-[var(--a-rose)]" onClick={() => patch(r, "delete")}>Удалить</button>
+                <StaffBadge name={p.row?.created_by} action="добавила" />
+                {p.hidden ? <span className="a-chip text-[var(--a-muted)]">скрыт</span> : null}
+                <a className="a-btn a-btn-quiet" href={productUrl(p.slug)} target="_blank" rel="noopener">
+                  Открыть
+                </a>
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="a-panel px-5 py-6 text-sm text-[var(--a-muted)]">Пока ничего не добавлено.</p>
-        )}
-      </section>
-      )}
+        </section>
+      ) : null}
     </>
   );
 }

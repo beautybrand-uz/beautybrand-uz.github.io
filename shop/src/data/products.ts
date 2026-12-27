@@ -3,14 +3,15 @@ import images from "./images.json";
 /** Косметика — основная витрина; bags, tech, accessories и home — отдельная витрина «Сумки и техника» */
 export type Category = "makeup" | "skin" | "hair" | "fragrance" | "body" | "tools" | "sets" | "bags" | "tech" | "accessories" | "home";
 
-export type Variant = { label: string; price: number };
+/** old — цена до скидки, off — этого оттенка или объёма нет в наличии (ставят в админке) */
+export type Variant = { label: string; price: number; old?: number; off?: boolean };
 
 export type Product = {
   slug: string;
   brand: string;
   name: string;
   category: Category;
-  /** Цена в сумах. Для товаров с вариантами — цена первого варианта. 0 без usd — цена по запросу. */
+  /** Цена в сумах. Для товаров с вариантами здесь цена первого из них, на сайте — самого дешёвого. 0 без usd — цена по запросу. */
   price: number;
   oldPrice?: number;
   variants?: Variant[];
@@ -409,40 +410,61 @@ export type ProductWithImages = Product & {
   video: string | undefined;
   /** Добавлен через админку (база), своя страница /item/?p=… */
   dynamic?: boolean;
+  /** «Нет в наличии» — отметка из админки: товар виден, но в корзину не кладётся */
+  soldOut?: boolean;
 };
 
-export const products: ProductWithImages[] = data.map((p) => ({
+/** Каталог, как он записан в этом файле: без правок из админки (она показывает и скрытые товары) */
+export const catalogBase: ProductWithImages[] = data.map((p) => ({
   ...p,
+  // на карточке «от …», поэтому берём самый дешёвый вариант
+  price: p.variants ? Math.min(...p.variants.map((v) => v.price)) : p.price,
   images: (imageMap[p.imageKey ?? p.slug] ?? []).map((src) => BASE + src),
   video: p.video ? BASE + p.video : undefined,
 }));
 
+/** Каталог на сайте: с правками из админки, без скрытых и удалённых (в браузере обновляет registerExtra) */
+export const products: ProductWithImages[] = catalogBase.map((p) => ({ ...p }));
+const shown = new Map(products.map((p) => [p.slug, p]));
+
 /** Товары из админки — подгружаются в браузере (lib/extra-products.ts) */
 const extra = new Map<string, ProductWithImages>();
-/** Товары из админки. Если slug совпадает с товаром каталога — это его правка: поля заменяются */
-export function registerExtra(list: ProductWithImages[]) {
-  for (const p of list) {
-    const s = products.find((x) => x.slug === p.slug);
-    if (!s) {
-      extra.set(p.slug, p);
-      continue;
-    }
-    Object.assign(s, {
-      brand: p.brand,
-      name: p.name,
-      category: p.category,
-      price: p.price,
-      oldPrice: p.oldPrice,
-      variants: p.variants,
-      usd: p.usd,
-      bottle: p.bottle,
-      description: p.description,
-      images: p.images.length ? p.images : s.images,
-    });
+/**
+ * Товары из админки. Если slug совпадает с товаром каталога — это его правка: поля заменяются.
+ * off — товары, которых на сайте быть не должно (скрыты или удалены). Можно вызывать сколько угодно раз.
+ */
+export function registerExtra(list: ProductWithImages[], off: ReadonlySet<string> = new Set()) {
+  extra.clear();
+  const edits = new Map(list.map((p) => [p.slug, p]));
+  products.length = 0;
+  for (const b of catalogBase) {
+    const s = shown.get(b.slug)!;
+    const p = edits.get(b.slug);
+    edits.delete(b.slug);
+    // объект тот же: карточки, которые уже на экране, показывают новое после перерисовки
+    Object.assign(s, b, { soldOut: undefined });
+    if (p)
+      Object.assign(s, {
+        brand: p.brand,
+        name: p.name,
+        category: p.category,
+        price: p.price,
+        oldPrice: p.oldPrice,
+        variants: p.variants,
+        usd: p.usd,
+        bottle: p.bottle,
+        description: p.description,
+        images: p.images.length ? p.images : b.images,
+        soldOut: p.soldOut,
+      });
+    if (!off.has(b.slug)) products.push(s);
   }
+  for (const [slug, p] of edits) if (!off.has(slug)) extra.set(slug, p);
 }
 
-export const isCatalogSlug = (slug: string) => products.some((p) => p.slug === slug);
+const baseSlugs = new Set(catalogBase.map((p) => p.slug));
+/** Товар основного каталога: у него своя страница /p/…, даже если сейчас он скрыт */
+export const isCatalogSlug = (slug: string) => baseSlugs.has(slug);
 
 export function getProduct(slug: string) {
   return products.find((p) => p.slug === slug) ?? extra.get(slug);

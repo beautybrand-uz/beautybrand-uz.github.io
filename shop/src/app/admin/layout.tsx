@@ -13,16 +13,16 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = { themeColor: "#15100d" };
+export const viewport: Viewport = { themeColor: "#f9f7f0" };
 
-/** Отдельный корневой макет: у админки своя тема (тёмная или светлая) и нет шапки магазина */
+/** Отдельный корневой макет: у админки своя тема (светлая, в цветах сайта, или тёмная) и нет шапки магазина */
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ru" className={`${jost.variable} ${script.variable} antialiased`}>
       <body className="admin min-h-dvh" suppressHydrationWarning>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{if(localStorage.getItem("admin-theme")==="light")document.body.dataset.theme="light"}catch(e){}`,
+            __html: `try{if(localStorage.getItem("admin-theme")==="dark")document.body.dataset.theme="dark"}catch(e){}`,
           }}
         />
         {children}

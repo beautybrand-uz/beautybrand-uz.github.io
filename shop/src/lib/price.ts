@@ -1,9 +1,14 @@
-import type { Product } from "@/data/products";
+import type { Product, ProductWithImages } from "@/data/products";
 import { getDict, type Locale } from "@/lib/i18n";
 import { formatPrice } from "@/lib/site";
 
-/** Можно ли положить в корзину: цена в сумах известна. Остальное заказывают через Telegram */
-export const canBuy = (p: Product) => !p.usd && p.price > 0;
+/** Можно ли положить в корзину: есть в наличии и цена в сумах известна. Остальное — через Telegram */
+export const canBuy = (p: Product & Pick<ProductWithImages, "soldOut">) => !p.soldOut && !p.usd && p.price > 0 && (!p.variants || p.variants.some((v) => !v.off));
+
+/** Вариант, который «+» кладёт в корзину: первый из тех, что есть в наличии */
+export const firstVariant = (p: Product) => (p.variants?.find((v) => !v.off) ?? p.variants?.[0])?.label;
+
+export const soldOutLabel = { ru: "Нет в наличии", uz: "Hozir yo‘q" } as const;
 
 export const askPrice = { ru: "Цена по запросу", uz: "Narxi so‘rov bo‘yicha" } as const;
 

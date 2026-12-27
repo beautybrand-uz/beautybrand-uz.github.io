@@ -7,6 +7,8 @@ import { Finder } from "@/components/finder";
 import { NewArrivals } from "@/components/new-arrivals";
 import { RecentlyViewed } from "@/components/product-rail";
 import { BrandWall, HowToOrder } from "@/components/home-sections";
+import { PhoneLink } from "@/components/site-live";
+import { StoriesRow } from "@/components/stories-row";
 import { StoreCompacts, StoreHours } from "@/components/stores";
 import { SocialLinks } from "@/components/social";
 import { Reveal } from "@/components/reveal";
@@ -52,6 +54,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   return (
     <>
       <Vanity lang={lang} brands={brandCounts.length} />
+      <StoriesRow lang={lang} />
 
       <CategorySwatches lang={lang} labels={t.categories} />
       <CategoryPromos lang={lang} />
@@ -74,7 +77,10 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           <StoreCompacts lang={lang} />
           <StoreHours lang={lang} />
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            <a href={`tel:${PHONE.tel}`} className="btn btn-primary">
+            <PhoneLink
+              className="btn btn-primary"
+              before={
+                <>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
                 <path
                   d="M6.6 3.5h2.6l1.4 4-2 1.3a11 11 0 0 0 6.6 6.6l1.3-2 4 1.4v2.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z"
@@ -83,8 +89,10 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
                   strokeLinejoin="round"
                 />
               </svg>
-              {t.contact.call}: {PHONE.display}
-            </a>
+              {t.contact.call}:
+                </>
+              }
+            />
             <SocialLinks />
           </div>
         </div>

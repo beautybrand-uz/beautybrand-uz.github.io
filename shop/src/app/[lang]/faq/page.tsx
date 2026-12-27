@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { FaqHelp, FaqList } from "@/components/faq";
+import { FaqHelp, FaqList, OrderPath } from "@/components/faq";
 import { FAQ } from "@/data/faq";
 import { isLocale } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
@@ -34,9 +34,12 @@ export default async function FaqPage({ params }: PageProps<"/[lang]/faq">) {
     <div className="shell pt-8 sm:pt-12">
       <h1 className="font-display text-3xl font-medium sm:text-4xl">{T[lang].title}</h1>
       <p className="mt-2 max-w-[56ch] text-cocoa"><Lines text={T[lang].lead} /></p>
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-14">
+      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-9 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] xl:gap-14">
         <FaqList lang={lang} />
-        <FaqHelp lang={lang} />
+        <div className="flex flex-col gap-4">
+          <FaqHelp lang={lang} />
+          <OrderPath lang={lang} />
+        </div>
       </div>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
     </div>

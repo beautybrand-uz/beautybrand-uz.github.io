@@ -70,3 +70,6 @@ export const useFavorites = favorites.useList;
 /** Недавно просмотренные товары (slug), последние — первыми */
 export const recent = savedList("bb-recent-v1");
 export const useRecent = recent.useList;
+
+/** Прочитанные уведомления (id) */
+export const seenNews = savedList("bb-news-seen");

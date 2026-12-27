@@ -1,97 +1,29 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ALL_CATEGORIES, getProduct, products, type Category } from "@/data/products";
-import { useExtraProducts } from "@/lib/extra-products";
-import { formatPrice } from "@/lib/site";
+import { ALL_CATEGORIES } from "@/data/products";
+import { CATEGORY_RU, plural, sum, type Event, type Names, type Order, type Review } from "./data";
 
-/* ——— типы (совпадают с admin-app) ——— */
-export type AOrder = {
-  id: number;
-  created_at: string;
-  method: string;
-  items: { slug: string; name: string; variant: string | null; qty: number; price: number }[];
-  total: number;
-  lang: "ru" | "uz";
-  status: string;
-};
-export type AEvent = { created_at: string; type: "view" | "add"; product: string; lang: "ru" | "uz" };
-export type AReview = { product: string; rating: number; status: string };
+/* Цвета графиков — в admin.css: у светлой и тёмной темы свои */
+export const C1 = "var(--a-chart)"; // основной ряд
+export const C2 = "var(--a-chart-2)"; // второй ряд
+const GRID = "var(--a-line)";
 
-/* Цвета графиков на тёмной панели — проверены валидатором dataviz (тёмный режим, поверхность #1e1713) */
-export const C1 = "#b98a35"; // золото — основной ряд
-export const C2 = "#c85c7c"; // роза — второй ряд
-const GRID = "rgba(207,174,120,0.12)";
-
-const sum = (n: number) => formatPrice(n, "сум");
 const compact = (n: number) =>
   n >= 1_000_000 ? `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1).replace(".", ",")} млн` : n >= 1000 ? `${Math.round(n / 1000)} тыс` : String(n);
-const CATEGORY_RU: Record<Category, string> = {
-  makeup: "Макияж", skin: "Уход за лицом", hair: "Волосы", fragrance: "Парфюм", body: "Тело", tools: "Кисти", sets: "Наборы",
-  bags: "Косметички", tech: "Техника", accessories: "Аксессуары", home: "Для дома",
-};
 const WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 /** Время Ташкента (UTC+5) */
 const tz = (iso: string) => new Date(+new Date(iso) + 5 * 3600_000);
 const dayKey = (d: Date) => d.toISOString().slice(0, 10);
-
-/* ——————————————— демо-данные (примеры, детерминированные) ——————————————— */
-
-export function buildDemo(): { orders: AOrder[]; events: AEvent[] } {
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const pool = products.filter((p) => !p.usd);
-  // «популярность» товара — чтобы спрос был неравномерным, как в жизни
-  const weight = pool.map((p, i) => 0.3 + ((i * 37) % 11) / 4 + (p.oldPrice ? 2 : 0));
-  const total = weight.reduce((a, b) => a + b, 0);
-  const pick = () => {
-    let r = rnd() * total;
-    for (let i = 0; i < pool.length; i++) if ((r -= weight[i]) <= 0) return pool[i];
-    return pool[0];
-  };
-  const now = Date.now();
-  const orders: AOrder[] = [];
-  const events: AEvent[] = [];
-  for (let d = 89; d >= 0; d--) {
-    const dayStart = now - d * 86400_000;
-    const weekday = new Date(dayStart).getUTCDay();
-    const n = Math.round((weekday === 0 || weekday === 6 ? 3.2 : 2.1) * (0.6 + rnd() * 0.9) * (1 + (89 - d) / 140));
-    for (let k = 0; k < n; k++) {
-      const hour = 9 + Math.floor(rnd() * 12);
-      const t = new Date(Math.floor(dayStart / 86400_000) * 86400_000 + (hour - 5) * 3600_000 + rnd() * 3600_000);
-      if (+t > now) continue;
-      const items = Array.from({ length: 1 + Math.floor(rnd() * 2.2) }, () => {
-        const p = pick();
-        const v = p.variants?.[Math.floor(rnd() * p.variants.length)];
-        return { slug: p.slug, name: `${p.brand} ${p.name}`, variant: v?.label ?? null, qty: rnd() < 0.15 ? 2 : 1, price: v?.price ?? p.price };
-      });
-      orders.push({
-        id: 1000 + orders.length,
-        created_at: t.toISOString(),
-        method: rnd() < 0.62 ? (rnd() < 0.6 ? "c5" : "c1") : "delivery",
-        items,
-        total: items.reduce((s, i) => s + i.qty * i.price, 0),
-        lang: rnd() < 0.72 ? "ru" : "uz",
-        status: rnd() < 0.05 ? "cancelled" : "done",
-      });
-    }
-    // просмотры и корзины — больше, чем заказов; у части товаров интерес без покупок
-    for (let k = 0; k < 26 + rnd() * 18; k++) {
-      const p = rnd() < 0.25 ? pool[Math.floor(rnd() * pool.length)] : pick();
-      const t = new Date(dayStart - rnd() * 86400_000 * 0.9);
-      events.push({ created_at: t.toISOString(), type: rnd() < 0.2 ? "add" : "view", product: p.slug, lang: rnd() < 0.72 ? "ru" : "uz" });
-    }
-  }
-  return { orders: orders.reverse(), events };
-}
-
+/** начало периода: полночь по Ташкенту, `days` календарных дней назад считая сегодня — как столбцы графика */
+const periodFrom = (days: number) => Date.parse(dayKey(tz(new Date().toISOString())) + "T00:00:00Z") - 5 * 3600_000 - (days - 1) * 86400_000;
 /* ——————————————— расчёты ——————————————— */
 
-type CatRow = { category: Category; label: string; qty: number; revenue: number; orders: number; views: number; adds: number; items: number };
-type ProductRow = { slug: string; name: string; brand: string; category: Category; qty: number; revenue: number; orders: number; views: number; adds: number; rating: number | null };
+type CatRow = { id: string; label: string; qty: number; revenue: number; orders: number; views: number; adds: number; items: number };
+type ProductRow = { slug: string; name: string; brand: string; qty: number; revenue: number; orders: number; views: number; adds: number; favs: number; rating: number | null };
 
-function compute(orders: AOrder[], events: AEvent[], reviews: AReview[], days: number) {
-  const from = Date.now() - days * 86400_000;
+function compute(orders: Order[], events: Event[], reviews: Review[], days: number, names: Names) {
+  const from = periodFrom(days);
   const live = orders.filter((o) => o.status !== "cancelled" && +new Date(o.created_at) >= from);
   const ev = events.filter((e) => +new Date(e.created_at) >= from);
   const revenue = live.reduce((s, o) => s + o.total, 0);
@@ -110,8 +42,8 @@ function compute(orders: AOrder[], events: AEvent[], reviews: AReview[], days: n
   const row = (slug: string) => {
     let r = rows.get(slug);
     if (!r) {
-      const p = getProduct(slug);
-      r = { slug, name: p?.name ?? slug, brand: p?.brand ?? "", category: p?.category ?? "makeup", qty: 0, revenue: 0, orders: 0, views: 0, adds: 0, rating: null };
+      const n = names.get(slug);
+      r = { slug, name: n?.name ?? slug, brand: n?.brand ?? "", qty: 0, revenue: 0, orders: 0, views: 0, adds: 0, favs: 0, rating: null };
       rows.set(slug, r);
     }
     return r;
@@ -126,37 +58,39 @@ function compute(orders: AOrder[], events: AEvent[], reviews: AReview[], days: n
       seen.add(i.slug);
     }
   }
+  const searches = new Map<string, number>();
   for (const e of ev) {
-    if (!getProduct(e.product)) continue;
+    if (!e.product) continue;
+    if (e.type === "search") {
+      const q = e.product.trim().toLowerCase();
+      if (q) searches.set(q, (searches.get(q) ?? 0) + 1);
+      continue;
+    }
+    if (!names.has(e.product)) continue;
     const r = row(e.product);
     if (e.type === "view") r.views += 1;
-    else r.adds += 1;
+    else if (e.type === "add") r.adds += 1;
+    else r.favs += 1;
   }
   const ratings = new Map<string, number[]>();
   for (const r of reviews) if (r.status === "approved") ratings.set(r.product, [...(ratings.get(r.product) ?? []), r.rating]);
-  for (const [slug, list] of ratings) row(slug).rating = list.reduce((a, b) => a + b, 0) / list.length;
+  for (const [slug, list] of ratings) if (names.has(slug)) row(slug).rating = list.reduce((a, b) => a + b, 0) / list.length;
 
   const productRows = [...rows.values()];
 
-  // по разделам: заказ считается один раз на раздел, даже если в нём два товара оттуда
-  const catRows = new Map<Category, CatRow>();
-  const cat = (c: Category) => {
-    let r = catRows.get(c);
-    if (!r) catRows.set(c, (r = { category: c, label: CATEGORY_RU[c], qty: 0, revenue: 0, orders: 0, views: 0, adds: 0, items: 0 }));
+  // по разделам; заказ считается один раз на раздел
+  const catOf = (slug: string) => names.get(slug)?.category;
+  const catRows = new Map<string, CatRow>();
+  const cat = (id: keyof typeof CATEGORY_RU) => {
+    let r = catRows.get(id);
+    if (!r) catRows.set(id, (r = { id, label: CATEGORY_RU[id], qty: 0, revenue: 0, orders: 0, views: 0, adds: 0, items: 0 }));
     return r;
   };
-  for (const o of live) {
-    const seen = new Set<Category>();
-    for (const i of o.items) {
-      const c = getProduct(i.slug)?.category;
-      if (c && !seen.has(c)) {
-        cat(c).orders += 1;
-        seen.add(c);
-      }
-    }
-  }
+  for (const o of live) for (const id of new Set(o.items.map((i) => catOf(i.slug)))) if (id) cat(id).orders += 1;
   for (const r of productRows) {
-    const c = cat(r.category);
+    const id = catOf(r.slug);
+    if (!id) continue;
+    const c = cat(id);
     c.qty += r.qty;
     c.revenue += r.revenue;
     c.views += r.views;
@@ -164,37 +98,45 @@ function compute(orders: AOrder[], events: AEvent[], reviews: AReview[], days: n
     if (r.qty) c.items += 1;
   }
 
-  const catRevenue = new Map<Category, number>();
   const brandRevenue = new Map<string, number>();
-  for (const r of productRows) {
-    catRevenue.set(r.category, (catRevenue.get(r.category) ?? 0) + r.revenue);
-    if (r.brand) brandRevenue.set(r.brand, (brandRevenue.get(r.brand) ?? 0) + r.revenue);
-  }
+  for (const r of productRows) if (r.brand) brandRevenue.set(r.brand, (brandRevenue.get(r.brand) ?? 0) + r.revenue);
 
-  const heat: number[][] = Array.from({ length: 7 }, () => Array(13).fill(0)); // 8:00–20:59
+  const heat: number[][] = Array.from({ length: 7 }, () => Array(16).fill(0)); // 8:00–23:59, заказы на сайте бывают и до открытия
   for (const o of live) {
     const d = tz(o.created_at);
     const wd = (d.getUTCDay() + 6) % 7;
     const h = d.getUTCHours() - 8;
-    if (h >= 0 && h < 13) heat[wd][h] += 1;
+    if (h >= 0) heat[wd][h] += 1;
   }
 
-  const pickup = live.filter((o) => o.method !== "delivery").length;
-  const ru = live.filter((o) => o.lang === "ru").length;
+  // новые и постоянные покупатели — по телефону: заказывал ли раньше этого периода или уже в нём
+  const firstOrder = new Map<string, number>();
+  for (const o of orders) {
+    if (o.status === "cancelled") continue;
+    const k = o.phone.replace(/\D/g, "");
+    const t = +new Date(o.created_at);
+    if (!firstOrder.has(k) || t < firstOrder.get(k)!) firstOrder.set(k, t);
+  }
+  const repeat = live.filter((o) => firstOrder.get(o.phone.replace(/\D/g, ""))! < +new Date(o.created_at)).length;
   const views = ev.filter((e) => e.type === "view").length;
   const adds = ev.filter((e) => e.type === "add").length;
+  const favs = ev.filter((e) => e.type === "fav").length;
 
   return {
-    revenue, orders: live.length, avg: live.length ? revenue / live.length : 0, qty, views, adds,
+    revenue, orders: live.length, avg: live.length ? revenue / live.length : 0, qty, views, adds, favs,
     daily: [...daily.entries()].map(([k, v]) => ({ key: k, value: v })),
     productRows,
     catRows: [...catRows.values()],
-    categories: ALL_CATEGORIES.map((c) => ({ label: CATEGORY_RU[c], value: catRevenue.get(c) ?? 0 })).filter((c) => c.value > 0).sort((a, b) => b.value - a.value),
-    brands: [...brandRevenue.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value).slice(0, 8),
+    categories: [...catRows.values()].filter((c) => c.revenue > 0).map((c) => ({ label: c.label, value: c.revenue })).sort((a, b) => b.value - a.value),
+    brands: [...brandRevenue.entries()].map(([label, value]) => ({ label, value })).filter((b) => b.value > 0).sort((a, b) => b.value - a.value).slice(0, 8),
     heat,
-    pickup, delivery: live.length - pickup,
-    c5: live.filter((o) => o.method === "c5").length, c1: live.filter((o) => o.method === "c1").length,
-    ru, uz: live.length - ru,
+    pickup: live.filter((o) => o.method !== "delivery").length,
+    c5: live.filter((o) => o.method === "c5").length,
+    c1: live.filter((o) => o.method === "c1").length,
+    ru: live.filter((o) => o.lang === "ru").length,
+    fresh: live.length - repeat, repeat,
+    cartFav: { adds, favs },
+    searches: [...searches.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12),
     interest: productRows.filter((r) => r.views >= 5 && r.orders === 0).sort((a, b) => b.views - a.views).slice(0, 6),
   };
 }
@@ -243,9 +185,13 @@ export function DailyColumns({ data, height = 200 }: { data: { key: string; valu
           ))}
         </div>
         {hover !== null ? (
+          // у краёв подсказка прижимается к столбцу сбоку, чтобы не вылезать за карточку;
+          // на телефоне — внутри графика, а не поверх заголовка
           <div
-            className="a-panel pointer-events-none absolute -top-2 z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap px-3 py-2 text-xs"
-            style={{ left: `${(hover + 0.5) * W}%` }}
+            className={`a-panel pointer-events-none absolute top-1 z-10 whitespace-nowrap px-3 py-2 text-xs sm:-top-2 sm:-translate-y-full ${
+              hover < data.length / 4 ? "" : hover >= (data.length * 3) / 4 ? "-translate-x-full" : "-translate-x-1/2"
+            }`}
+            style={{ left: `${(hover < data.length / 4 ? hover : hover >= (data.length * 3) / 4 ? hover + 1 : hover + 0.5) * W}%` }}
           >
             <span className="text-[var(--a-muted)]">{fmtLong(data[hover].key)}</span>
             <span className="a-num ml-2 font-semibold">{sum(data[hover].value)}</span>
@@ -294,12 +240,17 @@ function Split({ a, b, la, lb }: { a: number; b: number; la: string; lb: string 
         <span style={{ width: `${(b / t) * 100}%`, background: C2 }} />
       </div>
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-        {[[la, a, C1], [lb, b, C2]].map(([l, v, c]) => (
-          <li key={l as string} className="flex items-center gap-2">
-            <span className="size-2.5 rounded-sm" style={{ background: c as string }} aria-hidden />
+        {(
+          [
+            [la, a, C1],
+            [lb, b, C2],
+          ] as const
+        ).map(([l, v, c]) => (
+          <li key={l} className="flex items-center gap-2">
+            <span className="size-2.5 rounded-sm" style={{ background: c }} aria-hidden />
             {l}
             <span className="a-num text-[var(--a-muted)]">
-              {v as number} · {Math.round(((v as number) / t) * 100)}%
+              {v} · {Math.round((v / t) * 100)}%
             </span>
           </li>
         ))}
@@ -318,7 +269,9 @@ function Heatmap({ heat }: { heat: number[][] }) {
           <tr>
             <th />
             {heat[0].map((_, h) => (
-              <th key={h} className="a-num font-normal">{h % 2 === 0 ? `${h + 8}:00` : ""}</th>
+              <th key={h} className="a-num font-normal">
+                {h % 2 === 0 ? `${h + 8}:00` : ""}
+              </th>
             ))}
           </tr>
         </thead>
@@ -329,9 +282,9 @@ function Heatmap({ heat }: { heat: number[][] }) {
               {row.map((v, h) => (
                 <td
                   key={h}
-                  title={`${WEEKDAYS[d]}, ${h + 8}:00–${h + 8}:59 — заказов: ${v}`}
+                  title={`${WEEKDAYS[d]}, ${h + 8}:00–${h + 8}:59, заказов: ${v}`}
                   className="h-6 rounded"
-                  style={{ background: v ? C1 : "rgba(207,174,120,0.06)", opacity: v ? 0.18 + 0.82 * (v / max) : 1 }}
+                  style={{ background: v ? C1 : "var(--a-raised)", opacity: v ? 0.18 + 0.82 * (v / max) : 1 }}
                 />
               ))}
             </tr>
@@ -352,11 +305,30 @@ function Card({ title, sub, children, className = "" }: { title: string; sub?: s
   );
 }
 
+/**
+ * Крупное число в карточке. «сум» — мельче и отдельным словом: на узком телефоне
+ * оно переносится на новую строку, а цифры не вылезают за край карточки.
+ */
+export function Big({ value, className = "" }: { value: string; className?: string }) {
+  const m = value.match(/^(.*?)\s(сум)$/);
+  return (
+    <p className={`a-num font-display text-[1.4rem] leading-tight text-[var(--a-text)] sm:text-[1.7rem] ${className}`}>
+      {m ? (
+        <>
+          {m[1]} <span className="whitespace-nowrap text-[0.62em] text-[var(--a-muted)]">{m[2]}</span>
+        </>
+      ) : (
+        value
+      )}
+    </p>
+  );
+}
+
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className="a-panel p-5">
+    <div className="a-panel min-w-0 p-4 sm:p-5">
       <p className="text-xs text-[var(--a-muted)]">{label}</p>
-      <p className="a-num mt-2 font-display text-2xl sm:text-[1.7rem]">{value}</p>
+      <Big value={value} className="mt-2" />
       {note ? <p className="mt-1 text-xs text-[var(--a-muted)]">{note}</p> : null}
     </div>
   );
@@ -364,7 +336,7 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
 
 /* ——————————————— раздел «Аналитика» ——————————————— */
 
-type SortKey = "revenue" | "qty" | "orders" | "views" | "adds" | "conv" | "rating";
+type SortKey = "revenue" | "qty" | "orders" | "views" | "adds" | "favs" | "conv" | "rating";
 type CatSortKey = "label" | "revenue" | "qty" | "orders" | "views" | "adds" | "conv";
 const CAT_COLS: { key: CatSortKey | "share"; label: string }[] = [
   { key: "label", label: "Раздел" },
@@ -382,22 +354,21 @@ const COLS: { key: SortKey; label: string }[] = [
   { key: "orders", label: "Заказов" },
   { key: "views", label: "Просмотры" },
   { key: "adds", label: "В корзину" },
+  { key: "favs", label: "В избранное" },
   { key: "conv", label: "Конверсия" },
   { key: "rating", label: "Оценка" },
 ];
 
-export function Analytics({ orders, events, reviews, demo }: { orders: AOrder[]; events: AEvent[]; reviews: AReview[]; demo: boolean }) {
+export function Analytics({ orders, events, reviews, names, demo }: { orders: Order[]; events: Event[]; reviews: Review[]; names: Names; demo: boolean }) {
   const [days, setDays] = useState(30);
   const [sort, setSort] = useState<SortKey>("revenue");
   const [all, setAll] = useState(false);
   const [catSort, setCatSort] = useState<CatSortKey>("revenue");
-  const [section, setSection] = useState<Category | "all">("all");
-  const extra = useExtraProducts(); // названия и разделы товаров каталога приходят отдельно
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const a = useMemo(() => compute(orders, events, reviews, days), [orders, events, reviews, days, extra]);
+  const [section, setSection] = useState<string>("all");
+  const a = useMemo(() => compute(orders, events, reviews, days, names), [orders, events, reviews, days, names]);
   const conv = (r: ProductRow) => (r.views ? r.orders / r.views : 0);
   const rows = a.productRows
-    .filter((r) => section === "all" || r.category === section)
+    .filter((r) => section === "all" || names.get(r.slug)?.category === section)
     .sort((x, y) =>
       sort === "conv" ? conv(y) - conv(x) : sort === "rating" ? (y.rating ?? -1) - (x.rating ?? -1) : (y[sort] as number) - (x[sort] as number),
     );
@@ -406,7 +377,7 @@ export function Analytics({ orders, events, reviews, demo }: { orders: AOrder[];
   const catRows = [...a.catRows].sort((x, y) =>
     catSort === "conv" ? catConv(y) - catConv(x) : catSort === "label" ? x.label.localeCompare(y.label, "ru") : y[catSort] - x[catSort],
   );
-  const pickSection = (c: Category | "all") => {
+  const pickSection = (c: string) => {
     setSection(c);
     setAll(false);
   };
@@ -427,15 +398,15 @@ export function Analytics({ orders, events, reviews, demo }: { orders: AOrder[];
       </div>
       {noEvents ? (
         <p className="a-panel mb-5 px-4 py-3 text-sm text-[var(--a-muted)]">
-          Просмотры и добавления в корзину начнут считаться после подключения базы (таблица events в supabase/admin.sql). Пока аналитика строится только по заказам.
+          Просмотров, корзины и избранного за этот период в базе нет, поэтому аналитика строится по заказам.
         </p>
       ) : null}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Выручка" value={sum(a.revenue)} note={`${a.orders} заказов`} />
+        <Stat label="Выручка" value={sum(a.revenue)} note={`${a.orders} ${plural(a.orders, "заказ", "заказа", "заказов")}`} />
         <Stat label="Средний чек" value={sum(Math.round(a.avg))} />
         <Stat label="Продано товаров" value={`${a.qty} шт`} />
-        <Stat label="Из просмотра в корзину" value={a.views ? `${Math.round((a.adds / a.views) * 100)}%` : "—"} note={`${a.views} просмотров · ${a.adds} в корзину`} />
+        <Stat label="Из просмотра в корзину" value={a.views ? `${Math.round((a.adds / a.views) * 100)}%` : "—"} note={`${a.views} ${plural(a.views, "просмотр", "просмотра", "просмотров")} · ${a.adds} в корзину`} />
       </div>
 
       <Card title="Выручка по дням" sub="Без отменённых заказов. Наведите на столбец, чтобы увидеть сумму." className="mt-3">
@@ -443,15 +414,15 @@ export function Analytics({ orders, events, reviews, demo }: { orders: AOrder[];
       </Card>
 
       <div className="mt-3 grid gap-3 xl:grid-cols-2">
-        <Card title="Разделы" sub="Выручка по разделам каталога">
-          <BarList data={a.categories} />
+        <Card title="Разделы" sub="Выручка по разделам магазина">
+          {a.categories.length ? <BarList data={a.categories} /> : <p className="text-sm text-[var(--a-muted)]">За этот период продаж нет.</p>}
         </Card>
         <Card title="Бренды" sub="Топ-8 по выручке">
-          <BarList data={a.brands} />
+          {a.brands.length ? <BarList data={a.brands} /> : <p className="text-sm text-[var(--a-muted)]">За этот период продаж нет.</p>}
         </Card>
       </div>
 
-      <Card title="Продажи по разделам" sub="Нажмите на заголовок столбца, чтобы отсортировать, или на раздел — чтобы увидеть его товары ниже." className="mt-3">
+      <Card title="Продажи по разделам" sub="Нажмите на заголовок столбца, чтобы отсортировать, или на раздел, чтобы увидеть его товары ниже." className="mt-3">
         <div className="-mx-5 overflow-x-auto">
           <table className="w-full min-w-[46rem] text-left text-sm">
             <thead className="text-xs text-[var(--a-muted)]">
@@ -461,7 +432,7 @@ export function Analytics({ orders, events, reviews, demo }: { orders: AOrder[];
                   const on = catSort === key && c.key !== "share";
                   return (
                     <th key={c.key} className={`py-2.5 font-medium ${i ? "px-3 text-right" : "px-5"}`}>
-                      <button type="button" onClick={() => setCatSort(key)} aria-pressed={on} className={`whitespace-nowrap hover:text-[var(--a-text)] ${on ? "text-[var(--a-gold)]" : ""}`}>
+                      <button type="button" onClick={() => setCatSort(key)} aria-pressed={on} className={`whitespace-nowrap hover:text-[var(--a-text)] ${on ? "text-[var(--a-accent)]" : ""}`}>
                         {c.label}
                         {on ? (key === "label" ? " ↑" : " ↓") : ""}
                       </button>
@@ -473,14 +444,14 @@ export function Analytics({ orders, events, reviews, demo }: { orders: AOrder[];
             <tbody className="divide-y divide-[var(--a-line)]">
               {catRows.map((r) => {
                 const share = catTotal ? r.revenue / catTotal : 0;
-                const active = section === r.category;
+                const active = section === r.id;
                 return (
-                  <tr key={r.category} className={`cursor-pointer hover:bg-[var(--a-raised)]/40 ${active ? "bg-[var(--a-raised)]/60" : ""}`} onClick={() => pickSection(active ? "all" : r.category)}>
+                  <tr key={r.id} className={`cursor-pointer hover:bg-[var(--a-raised)]/40 ${active ? "bg-[var(--a-raised)]/60" : ""}`} onClick={() => pickSection(active ? "all" : r.id)}>
                     <td className="px-5 py-3">
-                      <button type="button" aria-pressed={active} className={`text-left ${active ? "text-[var(--a-gold)]" : ""}`}>
+                      <button type="button" aria-pressed={active} className={`text-left ${active ? "text-[var(--a-accent)]" : ""}`}>
                         {r.label}
                       </button>
-                      <span className="block text-xs text-[var(--a-muted)]">{r.items} товаров с продажами</span>
+                      <span className="block text-xs text-[var(--a-muted)]">{r.items} {plural(r.items, "товар", "товара", "товаров")} с продажами</span>
                     </td>
                     <td className="a-num whitespace-nowrap px-3 text-right">{r.revenue ? sum(r.revenue) : "—"}</td>
                     <td className="px-3">
@@ -505,22 +476,22 @@ export function Analytics({ orders, events, reviews, demo }: { orders: AOrder[];
         </div>
       </Card>
 
-      <Card title="Спрос по товарам" sub="Выберите раздел и нажмите на заголовок столбца, чтобы отсортировать. Конверсия — доля просмотров, закончившихся заказом." className="mt-3">
+      <Card title="Спрос по товарам" sub="Выберите раздел и нажмите на заголовок столбца, чтобы отсортировать. Конверсия: сколько просмотров закончились заказом." className="mt-3">
         <div className="mb-4 flex flex-wrap gap-1.5" role="group" aria-label="Раздел">
-          {(["all", ...ALL_CATEGORIES.filter((c) => a.catRows.some((r) => r.category === c))] as const).map((c) => (
+          {(["all", ...ALL_CATEGORIES.filter((c) => a.catRows.some((r) => r.id === c))] as const).map((c) => (
             <button key={c} type="button" aria-pressed={section === c} onClick={() => pickSection(c)} className="a-tab rounded-full border border-[var(--a-line)] px-3 py-1 text-sm text-[var(--a-muted)] hover:text-[var(--a-text)]">
-              {c === "all" ? "Все разделы" : CATEGORY_RU[c]}
+              {c === "all" ? "Все товары" : CATEGORY_RU[c]}
             </button>
           ))}
         </div>
         <div className="-mx-5 overflow-x-auto">
-          <table className="w-full min-w-[46rem] text-left text-sm">
+          <table className="w-full min-w-[52rem] text-left text-sm">
             <thead className="text-xs text-[var(--a-muted)]">
               <tr className="border-b border-[var(--a-line)]">
                 <th className="px-5 py-2.5 font-medium">Товар</th>
                 {COLS.map((c) => (
                   <th key={c.key} className="px-3 py-2.5 text-right font-medium">
-                    <button type="button" onClick={() => setSort(c.key)} aria-pressed={sort === c.key} className={`whitespace-nowrap hover:text-[var(--a-text)] ${sort === c.key ? "text-[var(--a-gold)]" : ""}`}>
+                    <button type="button" onClick={() => setSort(c.key)} aria-pressed={sort === c.key} className={`whitespace-nowrap hover:text-[var(--a-text)] ${sort === c.key ? "text-[var(--a-accent)]" : ""}`}>
                       {c.label}
                       {sort === c.key ? " ↓" : ""}
                     </button>
@@ -532,10 +503,7 @@ export function Analytics({ orders, events, reviews, demo }: { orders: AOrder[];
               {shown.map((r) => (
                 <tr key={r.slug} className="hover:bg-[var(--a-raised)]/40">
                   <td className="max-w-[16rem] px-5 py-2.5">
-                    <span className="block text-xs text-[var(--a-muted)]">
-                      {r.brand}
-                      {section === "all" ? ` · ${CATEGORY_RU[r.category]}` : ""}
-                    </span>
+                    <span className="block text-xs text-[var(--a-muted)]">{r.brand}</span>
                     <span className="block truncate">{r.name}</span>
                   </td>
                   <td className="a-num whitespace-nowrap px-3 text-right">{r.revenue ? sum(r.revenue) : "—"}</td>
@@ -543,6 +511,7 @@ export function Analytics({ orders, events, reviews, demo }: { orders: AOrder[];
                   <td className="a-num px-3 text-right">{r.orders || "—"}</td>
                   <td className="a-num px-3 text-right">{r.views || "—"}</td>
                   <td className="a-num px-3 text-right">{r.adds || "—"}</td>
+                  <td className="a-num px-3 text-right">{r.favs || "—"}</td>
                   <td className="a-num px-3 text-right">{r.views ? `${Math.round(conv(r) * 100)}%` : "—"}</td>
                   <td className="a-num px-3 text-right">{r.rating ? r.rating.toFixed(1) : "—"}</td>
                 </tr>
@@ -559,7 +528,7 @@ export function Analytics({ orders, events, reviews, demo }: { orders: AOrder[];
       </Card>
 
       <div className="mt-3 grid gap-3 xl:grid-cols-2">
-        <Card title="Смотрят, но не покупают" sub="Много просмотров и ни одного заказа — стоит проверить цену, фото или наличие">
+        <Card title="Смотрят, но не покупают" sub="Много просмотров и ни одного заказа. Проверьте цену, фото и наличие">
           {a.interest.length ? (
             <BarList data={a.interest.map((r) => ({ label: r.name, sub: r.brand, value: r.views }))} format={(n) => `${n} просм.`} color={C2} />
           ) : (
@@ -571,40 +540,61 @@ export function Analytics({ orders, events, reviews, demo }: { orders: AOrder[];
         </Card>
       </div>
 
-      <div className="mt-3 grid gap-3 md:grid-cols-3">
-        <Card title="Получение">
-          <Split a={a.pickup} b={a.delivery} la="Самовывоз" lb="Доставка" />
+      <div className="mt-3 grid gap-3 md:grid-cols-6">
+        <Card className="md:col-span-2" title="Получение" sub="Как забирают заказы">
+          <Split a={a.pickup} b={a.orders - a.pickup} la="Самовывоз" lb="Доставка" />
         </Card>
-        <Card title="Магазины" sub="Самовывоз по точкам">
+        <Card className="md:col-span-2" title="Магазины" sub="Самовывоз по магазинам">
           <Split a={a.c5} b={a.c1} la="Ц5" lb="Ц1" />
         </Card>
-        <Card title="Язык сайта">
-          <Split a={a.ru} b={a.uz} la="Русский" lb="O‘zbekcha" />
+        <Card className="md:col-span-2" title="Язык" sub="На каком языке заказывают">
+          <Split a={a.ru} b={a.orders - a.ru} la="Русский" lb="O‘zbekcha" />
+        </Card>
+        <Card className="md:col-span-3" title="Покупатели" sub="По телефону: впервые или уже заказывали">
+          <Split a={a.fresh} b={a.repeat} la="Новые" lb="Постоянные" />
+        </Card>
+        <Card className="md:col-span-3" title="Отложили" sub="Добавления за период">
+          <Split a={a.cartFav.adds} b={a.cartFav.favs} la="В корзину" lb="В избранное" />
         </Card>
       </div>
+
+      <Card title="Что ищут" sub="Запросы в поиске сайта за период" className="mt-3">
+        {a.searches.length ? (
+          <ul className="flex flex-wrap gap-2">
+            {a.searches.map(([q, n]) => (
+              <li key={q} className="rounded-full border border-[var(--a-line)] bg-[var(--a-bg)] px-3.5 py-1.5 text-sm">
+                {q} <span className="a-num text-[var(--a-muted)]">· {n}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-[var(--a-muted)]">Запросов пока нет.</p>
+        )}
+      </Card>
     </>
   );
 }
 
 /* ——————————————— для дашборда ——————————————— */
 
-export function dashboardData(orders: AOrder[]) {
+export function dashboardData(orders: Order[], names: Names) {
   const live = orders.filter((o) => o.status !== "cancelled");
   const today = dayKey(tz(new Date().toISOString()));
-  const weekFrom = Date.now() - 7 * 86400_000;
-  const prevFrom = Date.now() - 14 * 86400_000;
+  // неделя — те же 7 календарных дней, что на графике; сравнение — с отрезком той же длины перед ней
+  const weekFrom = periodFrom(7);
+  const prevFrom = weekFrom - (Date.now() - weekFrom);
   const todayOrders = live.filter((o) => dayKey(tz(o.created_at)) === today);
   const week = live.filter((o) => +new Date(o.created_at) >= weekFrom);
   const prev = live.filter((o) => +new Date(o.created_at) >= prevFrom && +new Date(o.created_at) < weekFrom);
   const weekRevenue = week.reduce((s, o) => s + o.total, 0);
   const prevRevenue = prev.reduce((s, o) => s + o.total, 0);
-  const top = compute(orders, [], [], 7).productRows.sort((a, b) => b.revenue - a.revenue).slice(0, 5);
+  const top = compute(orders, [], [], 7, names).productRows.sort((a, b) => b.revenue - a.revenue).slice(0, 5);
   return {
     todayRevenue: todayOrders.reduce((s, o) => s + o.total, 0),
     todayCount: todayOrders.length,
     weekRevenue,
     weekChange: prevRevenue ? (weekRevenue - prevRevenue) / prevRevenue : null,
-    daily: compute(orders, [], [], 14).daily,
-    top: top.map((r) => ({ label: r.name, sub: r.brand, value: r.revenue })),
+    daily: compute(orders, [], [], 14, names).daily,
+    top: top.filter((r) => r.revenue > 0).map((r) => ({ label: r.name, sub: r.brand, value: r.revenue })),
   };
 }

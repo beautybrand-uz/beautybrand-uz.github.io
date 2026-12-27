@@ -4,8 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { getDetails } from "@/data/details";
-import type { ProductWithImages } from "@/data/products";
-import { productHref } from "@/lib/extra-products";
+import { getProduct, type ProductWithImages } from "@/data/products";
+import { productHref, useExtraState } from "@/lib/extra-products";
+import { useSite } from "@/lib/site-data";
 import type { Locale } from "@/lib/i18n";
 import { priceLabel } from "@/lib/price";
 import { Tilt } from "./tilt";
@@ -17,13 +18,20 @@ const T = {
 } as const;
 
 /**
- * «Новинки недели»: пять последних товаров из канала.
+ * «Новинки недели»: товары, выбранные в админке, а пока их не выбрали — пять последних из канала.
  * Фото — колода карт (следующие выглядывают сзади), смена сама каждые 6 с;
  * полоска на миниатюре — таймер, при наведении он замирает. При «уменьшить движение» — без автосмены.
  */
-export function NewArrivals({ lang, list }: { lang: Locale; list: ProductWithImages[] }) {
+export function NewArrivals({ lang, list: start }: { lang: Locale; list: ProductWithImages[] }) {
   const t = T[lang];
-  const [i, setI] = useState(0);
+  const [at, setI] = useState(0);
+  const { done } = useExtraState();
+  const { arrivals } = useSite();
+  // скрытых и удалённых здесь не показываем
+  const live = (slugs: string[]) => slugs.map(getProduct).filter((p): p is ProductWithImages => !!p?.images[0]);
+  const chosen = done ? live(arrivals) : [];
+  const list = chosen.length ? chosen : done ? live(start.map((p) => p.slug)) : start;
+  const i = Math.min(at, Math.max(0, list.length - 1));
   if (!list.length) return null;
   const n = list.length;
   const go = (k: number) => setI((k + n) % n);

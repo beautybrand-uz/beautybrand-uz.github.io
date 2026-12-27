@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { getProduct } from "@/data/products";
 import { track } from "@/lib/track";
-import { loadExtraProducts } from "@/lib/extra-products";
+import { loadExtraProducts, useExtraState } from "@/lib/extra-products";
 
 export type CartLine = { slug: string; variant?: string; qty: number };
 
@@ -25,6 +25,8 @@ export function lineProduct(line: CartLine) {
   const product = getProduct(line.slug);
   if (!product) return null;
   const variant = product.variants?.find((v) => v.label === line.variant);
+  // закончился, пока лежал в корзине
+  if (product.soldOut || variant?.off) return null;
   return { product, price: variant?.price ?? product.price };
 }
 
@@ -41,7 +43,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         const raw = localStorage.getItem(KEY);
         if (raw) {
           const parsed = JSON.parse(raw) as CartLine[];
-          setLines(parsed.filter((l) => getProduct(l.slug) && l.qty > 0));
+          setLines(parsed.filter((l) => lineProduct(l) && l.qty > 0));
         }
       } catch {
         /* хранилище недоступно — корзина просто пустая */
@@ -83,6 +85,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const clear = useCallback(() => setLines([]), []);
 
+  const goods = useExtraState(); // цены и наличие могли поменяться в админке
   const value = useMemo(() => {
     let count = 0;
     let total = 0;
@@ -92,8 +95,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       count += l.qty;
       total += info.price * l.qty;
     }
-    return { lines, count, total, open, setOpen, add, setQty, clear };
-  }, [lines, open, add, setQty, clear]);
+    return { lines: goods.done ? lines.filter(lineProduct) : lines, count, total, open, setOpen, add, setQty, clear };
+  }, [lines, goods, open, add, setQty, clear]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

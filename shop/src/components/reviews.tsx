@@ -7,7 +7,8 @@ import { getProduct } from "@/data/products";
 import { productHref, useExtraProducts } from "@/lib/extra-products";
 import { getDict, type Locale } from "@/lib/i18n";
 import { fetchReviews, reviewsEnabled, submitReview, type Review } from "@/lib/reviews";
-import { TELEGRAM, telegramLink } from "@/lib/site";
+import { telegramLink } from "@/lib/site";
+import { useSite } from "@/lib/site-data";
 import { Lines } from "./lines";
 
 const STAR = "M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8L12 2.8z";
@@ -80,6 +81,7 @@ function StarInput({ value, onChange, lang }: { value: number; onChange: (n: num
 function ReviewForm({ slug, productName, lang, onSent }: { slug: string; productName: string; lang: Locale; onSent: () => void }) {
   const t = getDict(lang).reviews;
   const [rating, setRating] = useState(0);
+  const { manager } = useSite();
   const [name, setName] = useState("");
   const [text, setText] = useState("");
   const [trap, setTrap] = useState(""); // поле-ловушка для ботов, человеку не видно
@@ -98,7 +100,7 @@ function ReviewForm({ slug, productName, lang, onSent }: { slug: string; product
     if (!reviewsEnabled) {
       // базы ещё нет — отзыв уходит менеджеру
       const msg = `Отзыв с сайта beautybrand.uz\n${productName}\nОценка: ${"★".repeat(rating)}${"☆".repeat(5 - rating)} (${rating}/5)\nИмя: ${name.trim()}\n\n${text.trim()}`;
-      window.open(telegramLink(TELEGRAM.manager, msg), "_blank", "noopener");
+      window.open(telegramLink(manager, msg), "_blank", "noopener");
       setState("sentTg");
       return;
     }

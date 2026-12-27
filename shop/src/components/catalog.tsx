@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { canBuy, priceLabel } from "@/lib/price";
+import { canBuy, firstVariant, priceLabel, soldOutLabel } from "@/lib/price";
 import { Tilt } from "./tilt";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -233,7 +233,7 @@ export function ProductCard({ p, lang, priority }: { p: ProductWithImages; lang:
   const { add, setQty, lines } = useCart();
   // сколько штук этого товара уже в корзине (все варианты)
   // «+» на карточке добавляет первый вариант (5 ml, первый оттенок); другой — на странице товара
-  const quick = p.variants?.[0]?.label;
+  const quick = firstVariant(p);
   const qty = lines.filter((l) => l.slug === p.slug && l.variant === quick).reduce((n, l) => n + l.qty, 0);
   const href = productHref(lang, p);
   const sales = useSales();
@@ -254,11 +254,12 @@ export function ProductCard({ p, lang, priority }: { p: ProductWithImages; lang:
             fill
             priority={priority}
             sizes="(min-width: 1280px) 16vw, (min-width: 1024px) 20vw, (min-width: 768px) 25vw, (min-width: 640px) 33vw, 50vw"
-            className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            className={`object-cover transition-transform duration-500 group-hover:scale-[1.03] ${p.soldOut ? "opacity-55" : ""}`}
           />
         ) : null}
-        {p.oldPrice || hit ? (
+        {p.oldPrice || hit || p.soldOut ? (
           <span className="absolute left-2.5 top-2.5 flex flex-col items-start gap-1">
+            {p.soldOut ? <span className="rounded-full bg-ink px-2 py-0.5 text-[0.7rem] font-semibold text-paper">{soldOutLabel[lang]}</span> : null}
             {hit ? (
               <span className="hit-badge flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[0.7rem] font-semibold text-paper">
                 <FlameIcon />

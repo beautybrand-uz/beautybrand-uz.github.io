@@ -1,64 +1,88 @@
-/* «Тёмный бутик» — тема админки. Шоколад, золото, светлая бумага для текста. */
+/* Тема админки — те же цвета, что у сайта: молочная бумага, шоколад, розовое дерево, золото и полоска палетки */
 .admin {
-  --a-bg: #15100d;
-  --a-panel: #1e1713;
-  --a-raised: #282019;
-  --a-line: rgba(207, 174, 120, 0.14);
-  --a-line-strong: rgba(207, 174, 120, 0.32);
-  --a-text: #f3ebe1;
-  --a-muted: #b3a497;
-  --a-gold: #cfae78;
-  --a-gold-deep: #b8925a;
-  --a-rose: #d27a8f;
-  --a-green: #8fc19a;
-  --a-amber: #e2b866;
-  --a-blue: #9fb7d9;
-  --a-grey: #8a7d73;
-  --a-on-gold: #1b120f;
-  --a-placeholder: #7f7166;
-  --a-glow: rgba(207, 174, 120, 0.08);
-  color-scheme: dark;
+  --a-bg: #f9f7f0;
+  --a-panel: #fffdf9;
+  --a-raised: #f1ebe2;
+  --a-soft: #f8ebe8;
+  --a-line: #e9dfd4;
+  --a-line-strong: #d3c1b2;
+  --a-text: #2a1a15;
+  --a-muted: #6e5045;
+  --a-accent: #7e2f44;
+  --a-accent-2: #a3425a;
+  --a-on-accent: #fffdf9;
+  --a-btn: #2a1a15;
+  --a-btn-hover: #7e2f44;
+  --a-on-btn: #f9f7f0;
+  --a-rose: #a3425a;
+  --a-green: #34764a;
+  --a-amber: #96631b;
+  --a-blue: #3f6aa3;
+  --a-grey: #7a6d63;
+  --a-star: #c08a3e;
+  --a-placeholder: #8d7a6e;
+  --a-chart: #a3425a;
+  --a-chart-2: #c08a3e;
+  --a-glow: rgba(234, 210, 198, 0.55);
+  color-scheme: light;
   background:
-    radial-gradient(1200px 600px at 85% -10%, var(--a-glow), transparent 60%),
+    radial-gradient(1100px 520px at 88% -12%, var(--a-glow), transparent 62%),
     var(--a-bg);
   color: var(--a-text);
   font-family: var(--font-jost), system-ui, sans-serif;
   transition: background-color 300ms ease, color 300ms ease;
 }
-/* Светлая тема: молочная бумага, белые панели, золото темнее — чтобы текст читался */
-.admin[data-theme="light"] {
-  --a-bg: #f6f1ea;
-  --a-panel: #ffffff;
-  --a-raised: #efe6da;
-  --a-line: rgba(110, 80, 45, 0.14);
-  --a-line-strong: rgba(110, 80, 45, 0.3);
-  --a-text: #2a1a15;
-  --a-muted: #6f5f54;
-  --a-gold: #96702f;
-  --a-gold-deep: #7d5c24;
-  --a-rose: #b04a63;
-  --a-green: #3d8450;
-  --a-amber: #a0711a;
-  --a-blue: #3f6aa3;
-  --a-grey: #7a6d63;
-  --a-on-gold: #ffffff;
-  --a-placeholder: #9a8b80;
-  --a-glow: rgba(207, 174, 120, 0.22);
-  color-scheme: light;
+/* Тёмная тема — как подвал сайта: шоколад, пудровый розовый, золото */
+.admin[data-theme="dark"] {
+  --a-bg: #1d120e;
+  --a-panel: #2a1a15;
+  --a-raised: #3a2720;
+  --a-soft: #40262a;
+  --a-line: rgba(234, 210, 198, 0.13);
+  --a-line-strong: rgba(234, 210, 198, 0.3);
+  --a-text: #f9f1ea;
+  --a-muted: #c4ada1;
+  --a-accent: #e6a9ae;
+  --a-accent-2: #f0c3c5;
+  --a-on-accent: #2a1a15;
+  --a-btn: #ead2c6;
+  --a-btn-hover: #f6e4db;
+  --a-on-btn: #2a1a15;
+  --a-rose: #ef9dab;
+  --a-green: #93c9a1;
+  --a-amber: #e2b866;
+  --a-blue: #a9c0e2;
+  --a-grey: #a8968c;
+  --a-star: #cfae78;
+  --a-placeholder: #937d72;
+  --a-chart: #d9808f;
+  --a-chart-2: #cfae78;
+  --a-glow: rgba(163, 66, 90, 0.2);
+  color-scheme: dark;
 }
-.admin[data-theme="light"] .a-panel {
-  box-shadow: 0 1px 2px rgba(42, 26, 21, 0.04), 0 12px 30px -22px rgba(42, 26, 21, 0.25);
+.admin:not([data-theme="dark"]) .a-panel {
+  box-shadow: 0 1px 2px rgba(42, 26, 21, 0.04), 0 14px 30px -24px rgba(88, 40, 34, 0.35);
 }
-.admin[data-theme="light"] .a-btn-gold:hover {
-  background: var(--a-gold-deep);
+/* полоса из цветов палетки, как под шапкой сайта */
+.admin::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  pointer-events: none;
+  height: 3px;
+  background: linear-gradient(90deg, #a87268 0 16.66%, #c9a468 0 33.33%, #8f5d41 0 50%, #c9828f 0 66.66%, #7a4560 0 83.33%, #d6a48a 0);
 }
 .admin ::selection {
-  background: rgba(207, 174, 120, 0.35);
+  background: color-mix(in srgb, var(--a-accent) 28%, transparent);
   color: var(--a-text);
 }
 .admin :focus-visible {
-  outline: 2px solid var(--a-gold);
+  outline: 2px solid var(--a-accent-2);
   outline-offset: 2px;
+}
+.admin .a-input:focus-visible {
+  outline: none; /* у полей своя рамка */
 }
 .admin * {
   scrollbar-color: var(--a-raised) transparent;
@@ -85,7 +109,11 @@
 }
 .a-input:focus {
   outline: none;
-  border-color: var(--a-gold);
+  border-color: var(--a-accent-2);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--a-accent-2) 16%, transparent);
+}
+.a-input[aria-invalid="true"] {
+  border-color: var(--a-rose);
 }
 .a-btn {
   display: inline-flex;
@@ -111,20 +139,21 @@
   opacity: 0.45;
   pointer-events: none;
 }
+/* главная кнопка — как на сайте: шоколад, при наведении розовое дерево */
 .a-btn-gold {
-  background: var(--a-gold);
-  color: var(--a-on-gold);
+  background: var(--a-btn);
+  color: var(--a-on-btn);
 }
 .a-btn-gold:hover {
-  background: #e0c493;
+  background: var(--a-btn-hover);
 }
 .a-btn-line {
   border: 1px solid var(--a-line-strong);
   color: var(--a-text);
 }
 .a-btn-line:hover {
-  border-color: var(--a-gold);
-  color: var(--a-gold);
+  border-color: var(--a-accent);
+  color: var(--a-accent);
 }
 .a-btn-quiet {
   color: var(--a-muted);
@@ -151,12 +180,37 @@
   background: currentColor;
 }
 .a-tab[aria-current="page"],
-.a-tab[aria-pressed="true"] {
-  background: var(--a-raised);
-  color: var(--a-text);
+.a-tab[aria-pressed="true"],
+.a-tab[aria-checked="true"] {
+  background: var(--a-soft);
+  color: var(--a-accent) !important; /* сильнее серого цвета самой вкладки */
+}
+.a-pill {
+  min-height: 2.4rem;
+  padding: 0 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--a-line-strong);
+  font-size: 0.875rem;
+  color: var(--a-muted);
+}
+.a-pill[aria-pressed="true"] {
+  border-color: var(--a-accent);
+}
+.a-check {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex-shrink: 0;
+  accent-color: var(--a-accent);
+  cursor: pointer;
+}
+/* полосы поверх списка: действия, «Вернуть», «Сохранить» */
+.a-float {
+  background: var(--a-panel);
+  border: 1px solid var(--a-line-strong);
+  box-shadow: 0 18px 44px -18px rgba(42, 26, 21, 0.45);
 }
 .a-tab[aria-current="page"] .a-tab-mark {
-  background: var(--a-gold);
+  background: var(--a-accent);
 }
 .a-num {
   font-variant-numeric: tabular-nums lining-nums;
@@ -174,10 +228,27 @@
   }
 }
 .a-in {
-  animation: a-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: a-in 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards; /* не both: иначе закреплённые полосы считают экраном этот блок */
 }
 @media (prefers-reduced-motion: reduce) {
   .a-in {
     animation: none;
+  }
+}
+
+/* печать чека из раздела «Чеки»: на бумаге только сам чек */
+@media print {
+  .admin * {
+    visibility: hidden !important;
+  }
+  .admin .a-print,
+  .admin .a-print * {
+    visibility: visible !important;
+  }
+  .admin .a-print {
+    position: fixed !important;
+    left: 0;
+    top: 0;
+    box-shadow: none !important;
   }
 }

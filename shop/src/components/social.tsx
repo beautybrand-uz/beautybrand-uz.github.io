@@ -1,4 +1,7 @@
+"use client";
+
 import { PHONE, TELEGRAM } from "@/lib/site";
+import { useSite } from "@/lib/site-data";
 
 /**
  * Соцсети магазина. Пустое значение — иконка не показывается.
@@ -27,6 +30,7 @@ const LABELS: Record<keyof typeof SOCIAL, string> = {
 
 /** Ряд круглых иконок соцсетей. tone: light — на светлом фоне, dark — на тёмном */
 export function SocialLinks({ tone = "light", size = "md" }: { tone?: "light" | "dark"; size?: "sm" | "md" }) {
+  const { phone } = useSite();
   const items = (Object.keys(SOCIAL) as (keyof typeof SOCIAL)[]).filter((k) => SOCIAL[k]);
   const box = size === "sm" ? "size-9" : "size-11";
   const icon = size === "sm" ? 16 : 19;
@@ -39,7 +43,7 @@ export function SocialLinks({ tone = "light", size = "md" }: { tone?: "light" | 
       {items.map((k) => (
         <li key={k}>
           <a
-            href={SOCIAL[k]}
+            href={k === "whatsapp" ? `https://wa.me/${phone.tel.replace(/\D/g, "")}` : SOCIAL[k]}
             target="_blank"
             rel="noopener"
             aria-label={LABELS[k]}

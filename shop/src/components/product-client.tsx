@@ -5,12 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import { useCart } from "./cart";
 import { TelegramIcon } from "./cart-drawer";
 import { Heart } from "./heart";
+import type { ProductWithImages, Variant } from "@/data/products";
 import { useLiveProduct } from "@/lib/extra-products";
 import { recent } from "@/lib/saved";
 import { track } from "@/lib/track";
 import { getDict, type Locale } from "@/lib/i18n";
-import { askPrice } from "@/lib/price";
-import { TELEGRAM, formatPrice, telegramLink } from "@/lib/site";
+import { askPrice, soldOutLabel } from "@/lib/price";
+import { formatPrice, telegramLink } from "@/lib/site";
+import { useSite } from "@/lib/site-data";
 import { Lines } from "./lines";
 
 type Slide = { kind: "image"; src: string } | { kind: "video"; src: string; poster: string };
@@ -72,9 +74,34 @@ export function Gallery({ images: base, video, alt, slug }: { images: string[]; 
   );
 }
 
+const GONE = {
+  ru: { title: "Этого товара сейчас нет в продаже", text: "Напишите менеджеру, он подберёт похожий." },
+  uz: { title: "Bu mahsulot hozir sotuvda yo‘q", text: "Menejerga yozing, u o‘xshashini tanlab beradi." },
+} as const;
+
 export function BuyBox({ slug, lang }: { slug: string; lang: Locale }) {
+  const p = useLiveProduct(slug);
+  // товар скрыли в админке, а страница осталась в поиске или в закладках
+  return p ? <BuyActions p={p} slug={slug} lang={lang} /> : <GoneNote lang={lang} />;
+}
+
+function GoneNote({ lang }: { lang: Locale }) {
+  const { manager } = useSite();
+  return (
+    <div className="mt-7 rounded-2xl bg-well p-5">
+      <p className="font-medium">{GONE[lang].title}</p>
+      <p className="mt-1 text-sm text-cocoa">{GONE[lang].text}</p>
+      <a href={telegramLink(manager)} target="_blank" rel="noopener" className="btn btn-primary mt-4">
+        <TelegramIcon />
+        {getDict(lang).product.ask}
+      </a>
+    </div>
+  );
+}
+
+function BuyActions({ p, slug, lang }: { p: ProductWithImages; slug: string; lang: Locale }) {
   const t = getDict(lang);
-  const p = useLiveProduct(slug)!;
+  const { manager } = useSite();
   const { add, setOpen } = useCart();
   useEffect(() => {
     track("view", slug);
@@ -92,13 +119,18 @@ export function BuyBox({ slug, lang }: { slug: string; lang: Locale }) {
   }, []);
   // флаконы под заказ (цена в $) заказываются через Telegram, а не через корзину
   const isUsd = !!p.usd;
-  const options = p.variants ?? p.usd?.map((u) => ({ label: u.label, price: u.usd }));
-  const [variant, setVariant] = useState(options?.[0]?.label);
+  const options: Variant[] | undefined = p.variants ?? p.usd?.map((u) => ({ label: u.label, price: u.usd }));
+  const [picked, setVariant] = useState<string>();
   const [added, setAdded] = useState(false);
-  const price = options?.find((v) => v.label === variant)?.price ?? p.price;
+  // пока покупатель не выбрал сам — первый вариант, который есть в наличии
+  const option = options?.find((v) => v.label === picked) ?? options?.find((v) => !v.off) ?? options?.[0];
+  const variant = option?.label;
+  const price = option?.price ?? p.price;
+  const oldPrice = option ? (option.old ?? (options!.length === 1 ? p.oldPrice : undefined)) : p.oldPrice;
+  const none = !!p.soldOut || !!option?.off;
   const priceText = isUsd ? `${price} $` : price ? formatPrice(price, t.currency) : askPrice[lang];
   // без цены заказать нельзя — можно спросить у менеджера
-  const byOrder = isUsd || !price;
+  const byOrder = isUsd || !price || none;
   const fullName = `${p.brand} ${p.name}${variant ? ` (${variant})` : ""}`;
 
   return (
@@ -124,7 +156,8 @@ export function BuyBox({ slug, lang }: { slug: string; lang: Locale }) {
                     setAdded(false);
                   }}
                 />
-                {v.label}
+                <span className={v.off ? "line-through decoration-1 opacity-60" : ""}>{v.label}</span>
+                {v.off ? <span className="sr-only">, {soldOutLabel[lang]}</span> : null}
               </label>
             ))}
           </div>
@@ -133,7 +166,8 @@ export function BuyBox({ slug, lang }: { slug: string; lang: Locale }) {
 
       <div className="mt-7 flex items-end gap-3">
         <span className="tag tag-lg">{priceText}</span>
-        {p.oldPrice ? <s className="pb-1 text-sm text-cocoa">{formatPrice(p.oldPrice, t.currency)}</s> : null}
+        {oldPrice && oldPrice > price ? <s className="pb-1 text-sm text-cocoa">{formatPrice(oldPrice, t.currency)}</s> : null}
+        {none ? <span className="self-center rounded-full bg-ink px-3 py-1 text-sm font-medium text-paper">{soldOutLabel[lang]}</span> : null}
       </div>
 
       {p.bottle ? (
@@ -145,13 +179,13 @@ export function BuyBox({ slug, lang }: { slug: string; lang: Locale }) {
       <div ref={actions} className="mt-7 flex flex-col gap-2.5 sm:flex-row">
         {byOrder ? (
           <a
-            href={telegramLink(TELEGRAM.manager, isUsd ? t.product.orderText(fullName, priceText) : t.product.askText(fullName))}
+            href={telegramLink(manager, isUsd && !none ? t.product.orderText(fullName, priceText) : t.product.askText(fullName))}
             target="_blank"
             rel="noopener"
             className="btn btn-primary flex-1"
           >
             <TelegramIcon />
-            {isUsd ? t.product.order : t.product.ask}
+            {isUsd && !none ? t.product.order : t.product.ask}
           </a>
         ) : added ? (
           <button type="button" className="btn btn-primary flex-1 bg-rose" onClick={() => setOpen(true)}>
@@ -174,7 +208,7 @@ export function BuyBox({ slug, lang }: { slug: string; lang: Locale }) {
         )}
         {byOrder ? null : (
         <a
-          href={telegramLink(TELEGRAM.manager, t.product.askText(fullName))}
+          href={telegramLink(manager, t.product.askText(fullName))}
           target="_blank"
           rel="noopener"
           className="btn btn-ghost flex-1"
@@ -195,8 +229,8 @@ export function BuyBox({ slug, lang }: { slug: string; lang: Locale }) {
             <span className="block text-lg font-semibold leading-tight text-rose-deep">{priceText}</span>
           </span>
           {byOrder ? (
-            <a href={telegramLink(TELEGRAM.manager, isUsd ? t.product.orderText(fullName, priceText) : t.product.askText(fullName))} target="_blank" rel="noopener" className="btn btn-primary px-5">
-              {isUsd ? t.product.order : t.product.ask}
+            <a href={telegramLink(manager, isUsd && !none ? t.product.orderText(fullName, priceText) : t.product.askText(fullName))} target="_blank" rel="noopener" className="btn btn-primary px-5">
+              {isUsd && !none ? t.product.order : t.product.ask}
             </a>
           ) : (
             <button

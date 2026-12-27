@@ -1,131 +1,49 @@
 "use client";
 
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ALL_CATEGORIES, getProduct, isCatalogSlug, products, type Category, type ProductWithImages } from "@/data/products";
-import { STORES, formatPrice } from "@/lib/site";
-import { currentSession, isAdmin, rest, signIn, signOut, supabaseEnabled, type Session } from "@/lib/supabase";
-import { AddProduct, type EditTarget } from "./add-product";
-import { Receipts } from "./receipts";
-import { Avatar, MeContext, STAFF, StaffBadge, myName, staffByName, useMe, type Staff } from "./staff";
+import type { ProductWithImages } from "@/data/products";
 import { loadChannel } from "@/lib/channel";
-import { rowToProduct, useExtraProducts, type ShopProductRow } from "@/lib/extra-products";
-import { Analytics, BarList, DailyColumns, buildDemo, dashboardData, type AEvent, type AOrder } from "./analytics";
+import type { ShopProductRow } from "@/lib/extra-products";
+import type { NewsRow, Settings, StoryRow } from "@/lib/site-data";
+import { currentSession, forgotPassword, isAdmin, signIn, signOut, supabaseEnabled, type Session } from "@/lib/supabase";
+import { Account } from "./account";
+import { AddProduct } from "./add-product";
+import { Analytics, BarList, Big, DailyColumns, dashboardData } from "./analytics";
+import { Archive, archiveEntries } from "./archive";
+import {
+  ORDER_STATUS,
+  REVIEW_STATUS,
+  buildItems,
+  errorText,
+  liveApi,
+  localApi,
+  methodLabel,
+  plural,
+  productUrl,
+  sum,
+  when,
+  type Api,
+  type Event,
+  type Names,
+  type Order,
+  type OrderPatch,
+  type OrderStatus,
+  type PasswordRequest,
+  type Review,
+  type ReviewStatus,
+} from "./data";
+import { GoodsContext } from "./goods";
+import { NewsAdmin } from "./news-admin";
+import { Products } from "./products-admin";
+import { Receipts } from "./receipts";
+import { SettingsAdmin } from "./settings-admin";
+import { Avatar, MeContext, OWNER, STAFF, StaffBadge, myName, staffByName, useMe, type Staff } from "./staff";
+import { StoriesAdmin, cleanupStories } from "./stories-admin";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
-type OrderStatus = "new" | "confirmed" | "ready" | "done" | "cancelled";
-type Order = {
-  id: number;
-  created_at: string;
-  name: string;
-  phone: string;
-  method: string;
-  address: string | null;
-  comment: string | null;
-  items: { slug: string; name: string; variant: string | null; qty: number; price: number }[];
-  total: number;
-  lang: "ru" | "uz";
-  status: OrderStatus;
-  note: string | null;
-  /** номер чека BB-… и обмен/возврат по нему */
-  code?: string | null;
-  after_sale?: "exchange" | "refund" | null;
-  after_sale_note?: string | null;
-  after_sale_at?: string | null;
-  after_sale_by?: string | null;
-  /** кто из сотрудниц последней меняла заказ */
-  updated_by?: string | null;
-  updated_at?: string | null;
-};
-export type { Order };
-type ReviewStatus = "pending" | "approved" | "rejected";
-type AdminReview = {
-  id: string;
-  created_at: string;
-  product: string;
-  name: string;
-  rating: number;
-  text: string;
-  lang: "ru" | "uz";
-  status: ReviewStatus;
-  moderated_by?: string | null;
-};
-
-const ORDER_STATUS: Record<OrderStatus, { label: string; color: string }> = {
-  new: { label: "Новый", color: "var(--a-gold)" },
-  confirmed: { label: "Подтверждён", color: "var(--a-amber)" },
-  ready: { label: "Собран", color: "var(--a-blue)" },
-  done: { label: "Выдан", color: "var(--a-green)" },
-  cancelled: { label: "Отменён", color: "var(--a-grey)" },
-};
-const REVIEW_STATUS: Record<ReviewStatus, { label: string; color: string }> = {
-  pending: { label: "На проверке", color: "var(--a-gold)" },
-  approved: { label: "Опубликован", color: "var(--a-green)" },
-  rejected: { label: "Отклонён", color: "var(--a-grey)" },
-};
-const CATEGORY_RU: Record<Category, string> = {
-  makeup: "Макияж",
-  skin: "Уход за лицом",
-  hair: "Волосы",
-  fragrance: "Парфюм",
-  body: "Тело",
-  tools: "Кисти",
-  sets: "Наборы",
-  bags: "Косметички",
-  tech: "Техника",
-  accessories: "Аксессуары",
-  home: "Для дома",
-};
-
-const sum = (n: number) => formatPrice(n, "сум");
-const when = (iso: string) =>
-  new Date(iso).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const methodLabel = (m: string) => STORES.find((s) => s.id === m)?.name.ru ?? (m === "delivery" ? "Доставка" : m);
-const productName = (slug: string) => {
-  const p = getProduct(slug);
-  return p ? `${p.brand} ${p.name}` : slug;
-};
-/** Страница товара на сайте: у товаров не из основного каталога — общая страница с адресом в параметре */
-const productUrl = (slug: string) => (isCatalogSlug(slug) ? `${BASE}/ru/p/${slug}/` : `${BASE}/ru/item/?p=${slug}`);
-
-// ——— примеры для демо-режима (база ещё не подключена) ———
-const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
-const demoCode = (h: number, n: number) => {
-  const d = new Date(Date.now() - h * 3600_000 + 5 * 3600_000);
-  const p = (x: number) => String(x).padStart(2, "0");
-  return `BB-${String(d.getUTCFullYear()).slice(2)}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}-${n}`;
-};
-const DEMO_ORDERS: Order[] = [
-  {
-    id: 1003, created_at: hoursAgo(1), name: "Пример: покупатель", phone: "+998 90 000 00 01", method: "c5", address: null,
-    comment: "Позвоните перед выдачей", lang: "ru", status: "new", note: null, total: 1_430_000, code: demoCode(1, 4821),
-    items: [
-      { slug: "dior-glow-stick-012-rosewood", name: "Dior Glow Stick 012 Rosewood", variant: null, qty: 2, price: 715_000 },
-    ],
-  },
-  {
-    id: 1002, created_at: hoursAgo(5), name: "Пример: покупатель", phone: "+998 90 000 00 02", method: "delivery",
-    address: "Ташкент, Юнусабад", comment: null, lang: "uz", status: "confirmed", note: "Доставка завтра", total: 1_007_000, code: demoCode(5, 3307), updated_by: "Дилноза", updated_at: hoursAgo(4),
-    items: [
-      { slug: "louis-vuitton-moon-tale", name: "Louis Vuitton Moon Tale", variant: "5 ml", qty: 1, price: 360_000 },
-      { slug: "bobbi-brown-extra-plump-lip-serum", name: "Bobbi Brown Extra Plump Lip Serum", variant: "Bare Rose", qty: 1, price: 383_000 },
-      { slug: "keune-rush-hour", name: "Keune Rush Hour 2-in-1 Spray", variant: null, qty: 1, price: 245_000 },
-    ],
-  },
-  {
-    id: 1001, created_at: hoursAgo(28), name: "Пример: покупатель", phone: "+998 90 000 00 03", method: "c1", address: null,
-    comment: null, lang: "ru", status: "done", note: null, total: 1_280_000, code: demoCode(28, 1958),
-    after_sale: "exchange", after_sale_note: "Пример: поменяли на набор Lilac", after_sale_at: hoursAgo(3), after_sale_by: "Малика", updated_by: "Малика", updated_at: hoursAgo(3),
-    items: [{ slug: "makeup-by-mario-brush-set", name: "Makeup by Mario Makeup Brush Set", variant: null, qty: 1, price: 1_280_000 }],
-  },
-];
-const DEMO_REVIEWS: AdminReview[] = [
-  { id: "d1", created_at: hoursAgo(2), product: "dior-glow-stick-012-rosewood", name: "Пример", rating: 5, text: "Пример отзыва: оттенок очень натуральный, держится весь день.", lang: "ru", status: "pending" },
-  { id: "d2", created_at: hoursAgo(9), product: "creed-spring-flower", name: "Пример", rating: 4, text: "Пример отзыва: нежный аромат, взяла распив 10 мл.", lang: "ru", status: "pending" },
-  { id: "d3", created_at: hoursAgo(40), product: "kerastase-genesis-cure", name: "Namuna", rating: 5, text: "Namuna sharh: sochim kamroq to‘kilyapti.", lang: "uz", status: "approved", moderated_by: "Севара" },
-];
-
-type Tab = "overview" | "analytics" | "orders" | "receipts" | "reviews" | "products" | "add";
+type Tab = "overview" | "analytics" | "orders" | "receipts" | "reviews" | "products" | "add" | "archive" | "stories" | "news" | "settings" | "account";
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "overview", label: "Дашборд", icon: "M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm10 0h6v-9h-6v9Zm0-16v5h6V4h-6Z" },
   { id: "analytics", label: "Аналитика", icon: "M4 20V10m6 10V4m6 16v-7m4 7H3" },
@@ -134,6 +52,11 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "reviews", label: "Отзывы", icon: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9L12 3.5Z" },
   { id: "products", label: "Товары", icon: "M4 7l8-4 8 4-8 4-8-4Zm0 0v10l8 4m-8-14 8 4m0 10V11m0 10 8-4V7" },
   { id: "add", label: "Добавить товар", icon: "M12 5v14M5 12h14" },
+  { id: "archive", label: "Архив", icon: "M4 5h16v4H4V5Zm1.5 4v10h13V9M10 13h4" },
+  { id: "stories", label: "Истории", icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-2-12.2v6.4l5-3.2-5-3.2Z" },
+  { id: "news", label: "Уведомления", icon: "M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Zm4 4.5a2 2 0 0 0 4 0" },
+  { id: "settings", label: "Настройки сайта", icon: "M4 7h9m5 0h2M4 17h2m5 0h9M15.5 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm-7 10a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" },
+  { id: "account", label: "Мой аккаунт", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7.5 8a7.5 7.5 0 0 1 15 0" },
 ];
 
 function Icon({ d, size = 18 }: { d: string; size?: number }) {
@@ -146,16 +69,25 @@ function Icon({ d, size = 18 }: { d: string; size?: number }) {
 
 function Stars({ n }: { n: number }) {
   return (
-    <span className="inline-flex gap-0.5 text-[var(--a-gold)]" aria-label={`${n} из 5`}>
+    <span className="inline-flex gap-0.5 text-[var(--a-star)]" aria-label={`${n} из 5`}>
       {[1, 2, 3, 4, 5].map((i) => (
         <svg key={i} width="14" height="14" viewBox="0 0 24 24" aria-hidden>
-          <path
-            d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8L12 2.8z"
-            fill={i <= n ? "currentColor" : "rgba(207,174,120,0.18)"}
-          />
+          <path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8L12 2.8z" fill={i <= n ? "currentColor" : "var(--a-line)"} />
         </svg>
       ))}
     </span>
+  );
+}
+
+/** Логотип как в шапке сайта: подпись и золотая таблетка UZ */
+function Logo({ className }: { className: string }) {
+  return (
+    <p className={`flex items-center gap-[0.12em] whitespace-nowrap font-script leading-none ${className}`}>
+      Beautybrand
+      <span className="pan mt-[0.12em] grid size-[0.72em] place-items-center rounded-full font-sans text-[#4a3214]" aria-hidden>
+        <span className="text-[0.27em] font-bold leading-none">UZ</span>
+      </span>
+    </p>
   );
 }
 
@@ -167,13 +99,30 @@ function Login({ onDone, demo }: { onDone: (s: Session, name: string) => void; d
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  /** «Забыли пароль?»: спросить → просьба отправлена */
+  const [forgot, setForgot] = useState<"off" | "ask" | "sent">("off");
 
   const pick = (s: Staff) => {
     setWho(s);
     setEmail(s.login);
     setPassword("");
     setError("");
+    setForgot("off");
   };
+
+  async function askReset() {
+    if (!who) return;
+    setError("");
+    setBusy(true);
+    try {
+      await forgotPassword(who.name);
+      setForgot("sent");
+    } catch (e) {
+      setError(errorText(e, "Не удалось отправить просьбу."));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -182,7 +131,7 @@ function Login({ onDone, demo }: { onDone: (s: Session, name: string) => void; d
     setBusy(true);
     try {
       const s = await signIn(email.trim(), password);
-      if (!(await isAdmin(s.access_token))) {
+      if (!(await isAdmin(s.access_token).catch(() => false))) {
         signOut();
         setError("У этого аккаунта нет доступа к админке. Добавьте его в таблицу admins (см. supabase/admin.sql).");
       } else onDone(s, (await myName(s.access_token)) ?? who?.name ?? "");
@@ -196,27 +145,31 @@ function Login({ onDone, demo }: { onDone: (s: Session, name: string) => void; d
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-12">
       <div className="a-in w-full max-w-md">
-        <p className="text-center font-script text-6xl leading-none text-[var(--a-gold)]">Beautybrand</p>
-        <p className="mt-2 text-center text-sm text-[var(--a-muted)]">Админка магазина</p>
+        <Logo className="justify-center text-6xl" />
+        <p className="mt-3 text-center text-sm text-[var(--a-muted)]">Админка магазина</p>
 
         {!who ? (
           <section className="a-panel mt-8 p-6" aria-labelledby="who-title">
-            <h1 id="who-title" className="text-center font-display text-xl">Кто сегодня работает?</h1>
-            <p className="mt-1 text-center text-sm text-[var(--a-muted)]">Выберите себя — все ваши действия будут подписаны вашим именем.</p>
+            <h1 id="who-title" className="font-display text-center text-xl">
+              Кто сегодня работает?
+            </h1>
+            <p className="mt-1 text-center text-sm text-[var(--a-muted)]">Выберите себя, и все ваши действия будут подписаны вашим именем.</p>
             <ul className="mt-6 grid gap-2.5">
               {STAFF.map((s) => (
                 <li key={s.name}>
                   <button
                     type="button"
                     onClick={() => pick(s)}
-                    className="group flex w-full items-center gap-4 rounded-2xl border border-[var(--a-line)] bg-[var(--a-bg)] px-4 py-3.5 text-left transition-colors hover:border-[var(--a-gold)]"
+                    className="group flex w-full items-center gap-4 rounded-2xl border border-[var(--a-line)] bg-[var(--a-bg)] px-4 py-3.5 text-left transition-colors hover:border-[var(--a-accent)]"
                   >
                     <Avatar name={s.name} size={44} />
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium">{s.name}</span>
                       <span className="block text-xs text-[var(--a-muted)]">{s.role}</span>
                     </span>
-                    <span aria-hidden className="text-[var(--a-muted)] transition-transform group-hover:translate-x-1 group-hover:text-[var(--a-gold)]">→</span>
+                    <span aria-hidden className="text-[var(--a-muted)] transition-transform group-hover:translate-x-1 group-hover:text-[var(--a-accent)]">
+                      →
+                    </span>
                   </button>
                 </li>
               ))}
@@ -227,38 +180,57 @@ function Login({ onDone, demo }: { onDone: (s: Session, name: string) => void; d
             <div className="flex items-center gap-3">
               <Avatar name={who.name} size={44} />
               <div className="min-w-0 flex-1">
-                <h1 id="hello-title" className="font-display text-xl">Здравствуйте, {who.name}!</h1>
+                <h1 id="hello-title" className="font-display text-xl">
+                  Здравствуйте, {who.name}!
+                </h1>
                 <p className="text-xs text-[var(--a-muted)]">{who.role}</p>
               </div>
               <button type="button" className="a-btn a-btn-quiet" onClick={() => setWho(null)}>
                 Не я
               </button>
             </div>
-            {supabaseEnabled ? (
+            {!supabaseEnabled ? (
+              <div className="mt-6 space-y-4 text-sm leading-relaxed">
+                <p className="text-[var(--a-muted)]">
+                  Это копия сайта на вашем компьютере, базы у неё нет, поэтому пароль не нужен. Заказы внутри для примера, а товары, истории и настройки можно менять: правки
+                  сохранятся в этом браузере и сразу появятся на этой копии сайта.
+                </p>
+                <button type="button" className="a-btn a-btn-gold w-full" onClick={() => demo(who.name)}>
+                  Войти как {who.name}
+                </button>
+              </div>
+            ) : forgot !== "off" ? (
+              <Forgot who={who} state={forgot} busy={busy} error={error} onAsk={askReset} onBack={() => (setForgot("off"), setError(""))} />
+            ) : (
               <form onSubmit={submit} noValidate className="mt-6 space-y-4">
                 <div>
-                  <label htmlFor="a-email" className="mb-1.5 block text-sm font-medium">Логин (почта)</label>
+                  <label htmlFor="a-email" className="mb-1.5 block text-sm font-medium">
+                    Логин (почта)
+                  </label>
                   <input id="a-email" type="email" autoComplete="username" className="a-input" value={email} onChange={(e) => setEmail(e.target.value)} />
                 </div>
                 <div>
-                  <label htmlFor="a-pass" className="mb-1.5 block text-sm font-medium">Пароль</label>
+                  <label htmlFor="a-pass" className="mb-1.5 block text-sm font-medium">
+                    Пароль
+                  </label>
                   <input id="a-pass" type="password" autoComplete="current-password" autoFocus className="a-input" value={password} onChange={(e) => setPassword(e.target.value)} />
                 </div>
-                {error ? <p className="text-sm text-[var(--a-rose)]" role="alert">{error}</p> : null}
+                {error ? (
+                  <p className="text-sm text-[var(--a-rose)]" role="alert">
+                    {error}
+                  </p>
+                ) : null}
                 <button type="submit" className="a-btn a-btn-gold w-full" disabled={busy}>
                   {busy ? "Входим…" : "Войти"}
                 </button>
-              </form>
-            ) : (
-              <div className="mt-6 space-y-4 text-sm leading-relaxed">
-                <p className="text-[var(--a-muted)]">
-                  База ещё не подключена, поэтому логин и пароль пока не проверяются. Когда подключите Supabase, у каждой сотрудницы будет свой логин и
-                  пароль (см. <code>supabase/admin.sql</code>).
-                </p>
-                <button type="button" className="a-btn a-btn-gold w-full" onClick={() => demo(who.name)}>
-                  Открыть демо как {who.name}
+                <button
+                  type="button"
+                  onClick={() => (setForgot("ask"), setError(""))}
+                  className="mx-auto block min-h-11 px-3 text-sm text-[var(--a-muted)] underline-offset-4 hover:text-[var(--a-text)] hover:underline"
+                >
+                  Забыли пароль?
                 </button>
-              </div>
+              </form>
             )}
           </section>
         )}
@@ -272,70 +244,117 @@ function Login({ onDone, demo }: { onDone: (s: Session, name: string) => void; d
   );
 }
 
-/* ——————————————————— приложение ——————————————————— */
-
-export function AdminApp() {
-  const [session, setSession] = useState<Session | null>(null);
-  const [demo, setDemo] = useState(false);
-  const [ready, setReady] = useState(false);
-  const [me, setMe] = useState("");
-  useExtraProducts(); // названия товаров из большого каталога для заказов и отзывов
-
-  useEffect(() => {
-    if (!supabaseEnabled) return setReady(true);
-    currentSession()
-      .then(async (s) => {
-        if (s && (await isAdmin(s.access_token).catch(() => false))) {
-          setMe((await myName(s.access_token)) ?? "");
-          setSession(s);
-        }
-      })
-      .finally(() => setReady(true));
-  }, []);
-
-  if (!ready) return <div className="min-h-dvh" aria-busy="true" />;
-  if (!session && !demo)
-    return (
-      <Login
-        onDone={(s, name) => {
-          setMe(name);
-          setSession(s);
-        }}
-        demo={(name) => {
-          setMe(name);
-          setDemo(true);
-        }}
-      />
-    );
+/** «Забыли пароль?»: на логины письма не приходят — просьба уходит администратору, она ставит новый пароль */
+function Forgot({ who, state, busy, error, onAsk, onBack }: { who: Staff; state: "ask" | "sent"; busy: boolean; error: string; onAsk: () => void; onBack: () => void }) {
+  const isOwner = who.name === OWNER?.name;
+  const owner = OWNER?.name ?? "Администратор";
   return (
-    <MeContext.Provider value={me}>
-    <Dashboard
-      session={session}
-      demo={demo}
-      onExit={() => {
-        signOut();
-        setSession(null);
-        setDemo(false);
-        setMe("");
-      }}
-    />
-    </MeContext.Provider>
+    <div className="mt-6 space-y-4 text-sm leading-relaxed" aria-live="polite">
+      <h2 className="font-display text-lg">Забыли пароль?</h2>
+      {state === "sent" ? (
+        <p className="text-[var(--a-green)]" role="status">
+          Просьба отправлена. {owner} увидит её в админке и передаст вам новый пароль. Потом его можно сменить в разделе «Мой аккаунт».
+        </p>
+      ) : isOwner ? (
+        <p className="text-[var(--a-muted)]">
+          Вы администратор, поэтому новый пароль вам ставят в Supabase → SQL Editor (готовая строка есть в файле <code>supabase/dashboard.sql</code>).
+        </p>
+      ) : (
+        <p className="text-[var(--a-muted)]">
+          Письма на логин не приходят, поэтому новый пароль ставит администратор, {owner}. Отправьте просьбу: она увидит её в админке и передаст вам новый
+          пароль лично.
+        </p>
+      )}
+      {error ? (
+        <p className="text-[var(--a-rose)]" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {state === "ask" && !isOwner ? (
+        <button type="button" className="a-btn a-btn-gold w-full" disabled={busy} onClick={onAsk}>
+          {busy ? "Отправляем…" : "Попросить новый пароль"}
+        </button>
+      ) : null}
+      <button type="button" className="a-btn a-btn-line w-full" onClick={onBack}>
+        Назад ко входу
+      </button>
+    </div>
   );
 }
 
-function Dashboard({ session, demo, onExit }: { session: Session | null; demo: boolean; onExit: () => void }) {
+/* ——————————————————— приложение ——————————————————— */
+
+export function AdminApp() {
+  const [api, setApi] = useState<Api | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [ready, setReady] = useState(!supabaseEnabled);
+  const [me, setMe] = useState("");
+
+  // уже входили в этом браузере — сразу внутрь
+  useEffect(() => {
+    if (!supabaseEnabled) return;
+    let off = false;
+    currentSession()
+      .then(async (s) => {
+        if (s && (await isAdmin(s.access_token).catch(() => false)) && !off) {
+          setMe((await myName(s.access_token)) ?? "");
+          setSession(s);
+          setApi(liveApi(s.email));
+        }
+      })
+      .finally(() => !off && setReady(true));
+    return () => {
+      off = true;
+    };
+  }, []);
+
+  if (!ready) return <div className="min-h-dvh" aria-busy="true" />;
+  if (!api)
+    return (
+        <Login
+          onDone={(s, name) => {
+            setMe(name);
+            setSession(s);
+            setApi(liveApi(s.email));
+          }}
+          demo={(name) => {
+            setMe(name);
+            setApi(localApi(name));
+          }}
+        />
+    );
+  return (
+      <MeContext.Provider value={me}>
+        <Dashboard
+          api={api}
+          email={session?.email}
+          onExit={() => {
+            signOut();
+            setSession(null);
+            setApi(null);
+            setMe("");
+          }}
+        />
+      </MeContext.Provider>
+  );
+}
+
+function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: () => void }) {
   const [tab, setTab] = useState<Tab>("overview");
-  const [orders, setOrders] = useState<Order[]>(demo ? DEMO_ORDERS : []);
-  const [events, setEvents] = useState<AEvent[]>([]);
-  // в демо графики строятся по 90 дням примерных заказов и просмотров
-  const demoData = useMemo(() => (demo ? buildDemo() : null), [demo]);
-  const statOrders: AOrder[] = demoData ? demoData.orders : orders;
-  const statEvents = demoData ? demoData.events : events;
-  const [reviews, setReviews] = useState<AdminReview[]>(demo ? DEMO_REVIEWS : []);
-  const [loading, setLoading] = useState(!demo);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [events, setEvents] = useState<Event[]>([]);
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [rows, setRows] = useState<ShopProductRow[]>([]);
+  const [channel, setChannel] = useState<ProductWithImages[]>([]);
+  const [settings, setSettings] = useState<Settings>({});
+  const [news, setNews] = useState<NewsRow[]>([]);
+  const [stories, setStories] = useState<StoryRow[]>([]);
+  const [owner, setOwner] = useState(false);
+  const [pwRequests, setPwRequests] = useState<PasswordRequest[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const token = session?.access_token;
   const me = useMe();
+  const demo = api.demo;
 
   // вкладка в адресе (#orders), чтобы можно было сохранить ссылку
   useEffect(() => {
@@ -354,107 +373,125 @@ function Dashboard({ session, demo, onExit }: { session: Session | null; demo: b
   };
 
   const load = useCallback(async () => {
-    if (demo || !token) return;
     setLoading(true);
     setError("");
     try {
       const since = new Date(Date.now() - 91 * 86400_000).toISOString();
-      const [o, r, e] = await Promise.all([
-        rest<Order[]>(`orders?select=*&created_at=gte.${since}&order=created_at.desc&limit=1000`, { token }),
-        rest<AdminReview[]>("reviews?select=*&order=created_at.desc&limit=500", { token }),
-        // таблица events может быть ещё не создана — тогда аналитика строится по заказам
-        rest<AEvent[]>(`events?select=created_at,type,product,lang&created_at=gte.${since}&order=created_at.desc&limit=1000`, { token }).catch(() => []),
-      ]);
+      const [o, r, e, a, n, st, c, se] = await Promise.all([api.orders(since), api.reviews(), api.events(since), api.products(), api.news(), api.stories(), loadChannel(), api.settings()]);
       setOrders(o);
       setReviews(r);
       setEvents(e);
-    } catch {
-      setError("Не удалось загрузить данные. Проверьте интернет и нажмите «Обновить».");
+      setRows(a);
+      setNews(n);
+      setChannel(c);
+      setSettings(se);
+      // истории, срок которых вышел больше недели назад, удаляются вместе с фото и видео
+      setStories(await cleanupStories(api, st));
+      // администратор видит просьбы «Забыли пароль?» (значок у «Мой аккаунт»)
+      const own = await api.isOwner();
+      setOwner(own);
+      setPwRequests(own ? await api.passwordRequests() : []);
+    } catch (e) {
+      setError(errorText(e, "Не удалось загрузить данные."));
     } finally {
       setLoading(false);
     }
-  }, [demo, token]);
+  }, [api]);
   useEffect(() => {
-    load();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- загрузка данных при входе
+    void load();
   }, [load]);
 
-  async function patchOrder(id: number, patch: Partial<Order>) {
+  // после правок товаров, уведомлений, историй и настроек
+  const changed = useCallback(() => {
+    void Promise.all([api.products(), api.news(), api.stories(), api.settings()])
+      .then(([a, n, st, se]) => {
+        setRows(a);
+        setNews(n);
+        setStories(st);
+        setSettings(se);
+      })
+      .catch(() => setError("Не удалось обновить список. Нажмите «Обновить»."));
+  }, [api]);
+
+  const goods = useMemo(() => buildItems(channel, rows), [channel, rows]);
+  // названия и для товаров из архива: они остались в старых заказах и отзывах
+  const names = useMemo<Names>(() => new Map(goods.all.map((p) => [p.slug, { brand: p.brand, name: p.name, category: p.category }])), [goods]);
+
+  async function patchOrder(id: number, patch: OrderPatch) {
     const now = new Date().toISOString();
-    const signed: Partial<Order> = { ...patch, updated_by: me || null, updated_at: now, ...("after_sale" in patch ? { after_sale_by: patch.after_sale ? me || null : null } : {}) };
+    const signed: Partial<Order> = {
+      ...patch,
+      updated_by: me || null,
+      updated_at: now,
+      ...("after_sale" in patch ? { after_sale_by: patch.after_sale ? me || null : null } : {}),
+      // время и автор заметки: в базе их ставит триггер orders_staff, здесь — сразу на экране
+      ...("note" in patch ? { note_at: patch.note ? now : null, note_by: patch.note ? me || null : null } : {}),
+    };
     setOrders((list) => list.map((o) => (o.id === id ? { ...o, ...signed } : o)));
-    if (demo || !token) return;
     try {
-      await rest(`orders?id=eq.${id}`, { method: "PATCH", token, headers: { Prefer: "return=minimal" }, body: JSON.stringify(patch) });
-    } catch {
-      setError("Изменение заказа не сохранилось. Нажмите «Обновить» и попробуйте ещё раз.");
+      await api.updateOrder(id, patch);
+    } catch (e) {
+      setError(errorText(e, "Изменение заказа не сохранилось."));
     }
   }
   async function moderate(id: string, status: ReviewStatus | "delete") {
     setReviews((list) => (status === "delete" ? list.filter((r) => r.id !== id) : list.map((r) => (r.id === id ? { ...r, status, moderated_by: me || null } : r))));
-    if (demo || !token) return;
     try {
-      await rest(`reviews?id=eq.${id}`, {
-        method: status === "delete" ? "DELETE" : "PATCH",
-        token,
-        headers: { Prefer: "return=minimal" },
-        body: status === "delete" ? undefined : JSON.stringify({ status }),
-      });
-    } catch {
-      setError("Изменение отзыва не сохранилось. Нажмите «Обновить» и попробуйте ещё раз.");
+      await api.moderate(id, status);
+    } catch (e) {
+      setError(errorText(e, "Изменение отзыва не сохранилось."));
     }
   }
 
   const newOrders = orders.filter((o) => o.status === "new").length;
   const pending = reviews.filter((r) => r.status === "pending").length;
-  const counts: Partial<Record<Tab, number>> = { orders: newOrders, reviews: pending };
+  const counts: Partial<Record<Tab, number>> = { orders: newOrders, reviews: pending, account: pwRequests.length, archive: 0 };
 
   return (
     <div className="lg:grid lg:min-h-dvh lg:grid-cols-[15.5rem_minmax(0,1fr)]">
-      {/* боковое меню (на телефоне — полоса сверху) */}
-      <aside className="sticky top-0 z-20 border-b border-[var(--a-line)] bg-[var(--a-bg)]/95 backdrop-blur lg:h-dvh lg:border-b-0 lg:border-r lg:bg-transparent">
-        <div className="flex items-center justify-between gap-3 px-4 py-3 lg:block lg:px-5 lg:py-7">
+      {/* боковое меню на компьютере; на телефоне и планшете — шапка сверху и панель вкладок снизу (MobileNav) */}
+      {/* на компьютере: логотип, меню и нижний блок — столбиком; меню не помещается по высоте — прокручивается само, на нижний блок не наезжает */}
+      <aside className="sticky top-0 z-20 border-b border-[var(--a-line)] bg-[var(--a-bg)]/95 backdrop-blur lg:flex lg:h-dvh lg:flex-col lg:border-b-0 lg:border-r lg:bg-transparent">
+        <div className="flex items-center justify-between gap-3 px-4 py-3 lg:block lg:shrink-0 lg:px-5 lg:py-7 lg:[@media(max-height:820px)]:py-5">
           <div>
-            <p className="font-script text-3xl leading-none text-[var(--a-gold)] lg:text-4xl">Beautybrand</p>
-            <p className="mt-1 hidden text-xs text-[var(--a-muted)] lg:block">Админка магазина</p>
+            <Logo className="text-3xl lg:text-[2.1rem]" />
+            <p className="mt-1.5 hidden text-xs text-[var(--a-muted)] lg:block">Админка магазина</p>
           </div>
-          <div className="flex items-center gap-1 lg:hidden">
-            {me ? <Avatar name={me} size={28} /> : null}
-            <ThemeToggle />
-            <button type="button" onClick={onExit} className="a-btn a-btn-quiet">
-              Выйти
+          {me ? (
+            <button type="button" onClick={() => go("account")} aria-label={`Мой аккаунт: ${me}`} className="grid size-11 place-items-center rounded-full lg:hidden">
+              <Avatar name={me} size={32} />
             </button>
-          </div>
+          ) : null}
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 [scrollbar-width:none] lg:mt-4 lg:flex-col lg:px-3">
+        <nav aria-label="Разделы админки" className="hidden flex-col gap-1 px-3 py-1 [scrollbar-width:thin] lg:flex lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:[@media(max-height:820px)]:gap-0.5">
           {TABS.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => go(t.id)}
               aria-current={tab === t.id ? "page" : undefined}
-              className="a-tab group flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[var(--a-muted)] transition-colors hover:text-[var(--a-text)]"
+              className="a-tab group flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[var(--a-muted)] transition-colors hover:text-[var(--a-text)] lg:[@media(max-height:820px)]:py-2"
             >
               <span className="a-tab-mark hidden h-5 w-0.5 rounded-full bg-transparent lg:block" aria-hidden />
               <Icon d={t.icon} />
               {t.label}
-              {counts[t.id] ? (
-                <span className="a-num ml-auto rounded-full bg-[var(--a-gold)] px-1.5 text-[0.7rem] font-bold leading-5 text-[var(--a-on-gold)]">{counts[t.id]}</span>
-              ) : null}
+              {counts[t.id] ? <span className="a-num ml-auto rounded-full bg-[var(--a-accent)] px-1.5 text-[0.7rem] font-bold leading-5 text-[var(--a-on-accent)]">{counts[t.id]}</span> : null}
             </button>
           ))}
         </nav>
-        <div className="absolute inset-x-0 bottom-0 hidden space-y-2 border-t border-[var(--a-line)] p-5 text-sm lg:block">
+        <div className="hidden shrink-0 space-y-2 border-t border-[var(--a-line)] p-5 text-sm lg:block lg:[@media(max-height:820px)]:py-4">
           <ThemeToggle wide />
           {me ? (
             <div className="flex items-center gap-2.5 pt-1">
               <Avatar name={me} size={30} />
               <div className="min-w-0 leading-tight">
                 <p className="truncate font-medium">{me}</p>
-                <p className="truncate text-xs text-[var(--a-muted)]">{demo ? "Демо-режим" : staffByName(me)?.role ?? session?.email}</p>
+                <p className="truncate text-xs text-[var(--a-muted)]">{staffByName(me)?.role ?? email}</p>
               </div>
             </div>
           ) : (
-            <p className="truncate pt-1 text-xs text-[var(--a-muted)]">{demo ? "Демо-режим" : session?.email}</p>
+            <p className="truncate pt-1 text-xs text-[var(--a-muted)]">{email}</p>
           )}
           <div className="flex gap-2">
             <a href={`${BASE}/ru/`} className="a-btn a-btn-line flex-1" target="_blank" rel="noopener">
@@ -467,38 +504,227 @@ function Dashboard({ session, demo, onExit }: { session: Session | null; demo: b
         </div>
       </aside>
 
-      <main className="min-w-0 px-4 pb-16 pt-6 sm:px-8 lg:px-10 lg:pt-9">
-        {demo ? (
-          <p className="a-panel mb-6 border-[var(--a-line-strong)] px-4 py-3 text-sm text-[var(--a-muted)]">
-            <span className="font-semibold text-[var(--a-gold)]">Демо-режим.</span> База не подключена: заказы и отзывы ниже —
-            примеры, изменения не сохраняются.
-          </p>
-        ) : null}
+      <main id="main" className="min-w-0 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-6 sm:px-8 lg:px-10 lg:pb-16 lg:pt-9">
         {error ? (
           <p className="a-panel mb-6 border-[var(--a-rose)]/40 px-4 py-3 text-sm text-[var(--a-rose)]" role="alert">
             {error}
           </p>
         ) : null}
 
+        {demo ? (
+          <p className="a-panel mb-6 border-[var(--a-line-strong)] px-4 py-3 text-sm text-[var(--a-muted)]">
+            <span className="font-semibold text-[var(--a-accent)]">Копия на вашем компьютере.</span> Старые заказы и отзывы здесь для примера. Товары, истории, уведомления и настройки меняются
+            по-настоящему, но только в этом браузере.
+          </p>
+        ) : null}
+
+        <GoodsContext.Provider value={goods.live}>
         <div key={tab} className="a-in">
           {tab === "overview" ? (
-            <Overview orders={orders} statOrders={statOrders} reviews={reviews} loading={loading} go={go} onReload={load} demo={demo} />
+            <Overview orders={orders} reviews={reviews} names={names} loading={loading} go={go} onReload={load} />
           ) : tab === "analytics" ? (
-            <Analytics orders={statOrders} events={statEvents} reviews={reviews} demo={demo} />
+            <Analytics orders={orders} events={events} reviews={reviews} names={names} demo={demo} />
           ) : tab === "orders" ? (
-            <Orders orders={orders} loading={loading} onPatch={patchOrder} onReload={load} demo={demo} />
+            <Orders orders={orders} loading={loading} onPatch={patchOrder} onReload={load} />
           ) : tab === "receipts" ? (
-            <Receipts orders={orders} onPatch={patchOrder} demo={demo} />
+            <Receipts orders={orders} onPatch={patchOrder} />
           ) : tab === "reviews" ? (
-            <Reviews reviews={reviews} loading={loading} onModerate={moderate} />
+            <Reviews reviews={reviews} names={names} loading={loading} onModerate={moderate} />
           ) : tab === "add" ? (
-            <AddProduct token={token} demo={demo} />
+            <AddProduct api={api} items={goods.all} onSaved={changed} />
+          ) : tab === "archive" ? (
+            <Archive api={api} items={goods.archive} onChange={changed} onBack={() => go("products")} />
+          ) : tab === "stories" ? (
+            <StoriesAdmin api={api} stories={stories} onChange={changed} />
+          ) : tab === "news" ? (
+            <NewsAdmin api={api} news={news} onChange={changed} />
+          ) : tab === "settings" ? (
+            <SettingsAdmin key={loading && !settings.updated_at ? "wait" : "ready"} api={api} settings={settings} loading={loading} onChange={changed} />
+          ) : tab === "account" ? (
+            <Account api={api} owner={owner} requests={pwRequests} onRequests={setPwRequests} />
           ) : (
-            <Products onAdd={() => go("add")} token={session?.access_token} demo={demo} />
+            <Products api={api} items={goods.live} archived={archiveEntries(goods.archive).length} loading={loading} onAdd={() => go("add")} onArchive={() => go("archive")} onChange={changed} />
           )}
         </div>
+        </GoodsContext.Provider>
       </main>
+      <MobileNav tab={tab} go={go} counts={counts} me={me} email={email} onExit={onExit} />
     </div>
+  );
+}
+
+/* ——————————————————— телефон и планшет: панель вкладок снизу ——————————————————— */
+
+/** под большим пальцем — четыре раздела, которые открывают чаще всего; остальное — в «Ещё» */
+const BAR: Tab[] = ["overview", "orders", "products", "receipts"];
+const MORE_ICON = "M5 7h14M5 12h14M5 17h14";
+
+function Count({ n }: { n?: number }) {
+  return n ? (
+    <span className="a-num absolute -right-2.5 -top-1.5 min-w-[1.1rem] rounded-full bg-[var(--a-accent)] px-1 text-center text-[0.65rem] font-bold leading-[1.1rem] text-[var(--a-on-accent)]">
+      {n}
+    </span>
+  ) : null;
+}
+
+function MobileNav({
+  tab,
+  go,
+  counts,
+  me,
+  email,
+  onExit,
+}: {
+  tab: Tab;
+  go: (t: Tab) => void;
+  counts: Partial<Record<Tab, number>>;
+  me: string;
+  email?: string;
+  onExit: () => void;
+}) {
+  const [more, setMore] = useState(false);
+  const reduce = useReducedMotion();
+  const rest = TABS.filter((t) => !BAR.includes(t.id));
+  const inMore = !BAR.includes(tab);
+  const moreCount = rest.reduce((n, t) => n + (counts[t.id] ?? 0), 0);
+
+  useEffect(() => {
+    if (!more) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMore(false);
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [more]);
+
+  const pick = (t: Tab) => {
+    setMore(false);
+    go(t);
+  };
+  const line = (
+    <motion.span
+      layoutId="a-bar-line"
+      aria-hidden
+      className="absolute inset-x-[30%] top-0 h-[2px] rounded-full bg-[var(--a-accent)]"
+      transition={reduce ? { duration: 0 } : { type: "spring", bounce: 0.2, duration: 0.5 }}
+    />
+  );
+  const item = (on: boolean) =>
+    `relative flex h-full w-full flex-col items-center justify-center gap-1 text-[0.68rem] font-medium transition-colors ${on ? "text-[var(--a-accent)]" : "text-[var(--a-muted)] active:text-[var(--a-text)]"}`;
+
+  return (
+    <>
+      <nav
+        aria-label="Разделы админки"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--a-line)] bg-[var(--a-bg)]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-18px_40px_-28px_rgba(0,0,0,0.6)] backdrop-blur-md lg:hidden"
+      >
+        <ul className="mx-auto grid h-16 max-w-xl grid-cols-5">
+          {BAR.map((id) => {
+            const t = TABS.find((x) => x.id === id)!;
+            const on = tab === id;
+            return (
+              <li key={id}>
+                <button type="button" onClick={() => pick(id)} aria-current={on ? "page" : undefined} className={item(on)}>
+                  {on ? line : null}
+                  <span className="relative">
+                    <Icon d={t.icon} size={22} />
+                    <Count n={counts[id]} />
+                  </span>
+                  {t.label}
+                </button>
+              </li>
+            );
+          })}
+          <li>
+            <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog" aria-expanded={more} className={item(inMore)}>
+              {inMore ? line : null}
+              <span className="relative">
+                <Icon d={MORE_ICON} size={22} />
+                <Count n={moreCount} />
+              </span>
+              {inMore ? TABS.find((t) => t.id === tab)?.label.split(" ")[0] : "Ещё"}
+            </button>
+          </li>
+        </ul>
+      </nav>
+
+      <AnimatePresence>
+        {more ? (
+          <>
+            <motion.div
+              key="shade"
+              aria-hidden
+              className="fixed inset-0 z-40 bg-black/55 lg:hidden"
+              onClick={() => setMore(false)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+            />
+            <motion.div
+              key="sheet"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Все разделы"
+              className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-[1.75rem] border-t border-[var(--a-line-strong)] bg-[var(--a-panel)] px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2 lg:hidden"
+              initial={reduce ? { opacity: 0 } : { y: "100%" }}
+              animate={reduce ? { opacity: 1 } : { y: 0 }}
+              exit={reduce ? { opacity: 0 } : { y: "100%" }}
+              transition={{ type: "spring", bounce: 0, duration: 0.38 }}
+              drag={reduce ? false : "y"}
+              dragConstraints={{ top: 0, bottom: 0 }}
+              dragElastic={{ top: 0, bottom: 0.6 }}
+              onDragEnd={(_, i) => (i.offset.y > 80 || i.velocity.y > 500) && setMore(false)}
+            >
+              {/* ручка: шторку можно смахнуть вниз */}
+              <span aria-hidden className="mx-auto mb-3 block h-1 w-10 rounded-full bg-[var(--a-line-strong)]" />
+              {me ? (
+                <div className="mb-3 flex items-center gap-3 px-1">
+                  <Avatar name={me} size={40} />
+                  <div className="min-w-0 leading-tight">
+                    <p className="truncate font-medium">{me}</p>
+                    <p className="truncate text-xs text-[var(--a-muted)]">{staffByName(me)?.role ?? email}</p>
+                  </div>
+                </div>
+              ) : null}
+              <ul className="grid grid-cols-2 gap-2">
+                {rest.map((t) => {
+                  const on = tab === t.id;
+                  return (
+                    // нечётный последний раздел — на всю ширину, без пустого места рядом
+                    <li key={t.id} className="odd:last:col-span-2">
+                      <button
+                        type="button"
+                        onClick={() => pick(t.id)}
+                        aria-current={on ? "page" : undefined}
+                        className={`flex min-h-14 w-full items-center gap-3 rounded-2xl border px-3.5 text-left text-sm transition-colors ${
+                          on ? "border-[var(--a-accent)] text-[var(--a-accent)]" : "border-[var(--a-line)] bg-[var(--a-bg)] active:border-[var(--a-line-strong)]"
+                        }`}
+                      >
+                        <Icon d={t.icon} size={20} />
+                        <span className="min-w-0 flex-1">{t.label}</span>
+                        {counts[t.id] ? (
+                          <span className="a-num rounded-full bg-[var(--a-accent)] px-1.5 text-[0.7rem] font-bold leading-5 text-[var(--a-on-accent)]">{counts[t.id]}</span>
+                        ) : null}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="mt-3 flex gap-2">
+                <div className="min-w-0 flex-1">
+                  <ThemeToggle wide />
+                </div>
+                <a href={`${BASE}/ru/`} className="a-btn a-btn-line" target="_blank" rel="noopener">
+                  Сайт
+                </a>
+                <button type="button" onClick={onExit} className="a-btn a-btn-quiet">
+                  Выйти
+                </button>
+              </div>
+            </motion.div>
+          </>
+        ) : null}
+      </AnimatePresence>
+    </>
   );
 }
 
@@ -515,15 +741,22 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <p className="a-panel px-5 py-10 text-center text-sm text-[var(--a-muted)]">{children}</p>;
 }
 
+function StatusChip({ s }: { s: { label: string; color: string } }) {
+  return (
+    <span className="a-chip" style={{ color: s.color, background: "color-mix(in srgb, currentColor 13%, transparent)" }}>
+      {s.label}
+    </span>
+  );
+}
+
 /* ——————————————————— обзор ——————————————————— */
 
-function Overview({ orders, statOrders, reviews, loading, go, onReload, demo }: { orders: Order[]; statOrders: AOrder[]; reviews: AdminReview[]; loading: boolean; go: (t: Tab) => void; onReload: () => void; demo: boolean }) {
-  const d = useMemo(() => dashboardData(statOrders), [statOrders]);
+function Overview({ orders, reviews, names, loading, go, onReload }: { orders: Order[]; reviews: Review[]; names: Names; loading: boolean; go: (t: Tab) => void; onReload: () => void }) {
+  const d = useMemo(() => dashboardData(orders, names), [orders, names]);
   const pending = reviews.filter((r) => r.status === "pending");
-  const change =
-    d.weekChange === null ? undefined : `${d.weekChange >= 0 ? "+" : "−"}${Math.abs(Math.round(d.weekChange * 100))}% к прошлой неделе`;
+  const change = d.weekChange === null ? undefined : `${d.weekChange >= 0 ? "+" : "−"}${Math.abs(Math.round(d.weekChange * 100))}% к прошлой неделе`;
   const stats = [
-    { label: "Сегодня", value: sum(d.todayRevenue), note: `${d.todayCount} заказ(ов)`, tab: "orders" as Tab },
+    { label: "Сегодня", value: sum(d.todayRevenue), note: `${d.todayCount} ${plural(d.todayCount, "заказ", "заказа", "заказов")}`, tab: "orders" as Tab },
     { label: "За 7 дней", value: sum(d.weekRevenue), note: change, tab: "analytics" as Tab },
     { label: "Новые заказы", value: String(orders.filter((o) => o.status === "new").length), note: "ждут подтверждения", tab: "orders" as Tab },
     { label: "Отзывы на проверке", value: String(pending.length), note: "нужно опубликовать или отклонить", tab: "reviews" as Tab },
@@ -534,17 +767,15 @@ function Overview({ orders, statOrders, reviews, loading, go, onReload, demo }: 
         <button type="button" className="a-btn a-btn-line" onClick={() => go("analytics")}>
           Подробная аналитика
         </button>
-        {!demo ? (
-          <button type="button" className="a-btn a-btn-line" onClick={onReload} disabled={loading}>
-            {loading ? "Загружаем…" : "Обновить"}
-          </button>
-        ) : null}
+        <button type="button" className="a-btn a-btn-line" onClick={onReload} disabled={loading}>
+          {loading ? "Загружаем…" : "Обновить"}
+        </button>
       </Head>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {stats.map((s) => (
-          <button key={s.label} type="button" onClick={() => go(s.tab)} className="a-panel group p-5 text-left transition-colors hover:border-[var(--a-line-strong)]">
+          <button key={s.label} type="button" onClick={() => go(s.tab)} className="a-panel group min-w-0 p-4 text-left transition-colors hover:border-[var(--a-line-strong)] sm:p-5">
             <p className="text-xs text-[var(--a-muted)]">{s.label}</p>
-            <p className="a-num mt-2 font-display text-2xl text-[var(--a-text)] sm:text-[1.7rem]">{s.value}</p>
+            <Big value={s.value} className="mt-2" />
             {s.note ? <p className="mt-1 text-xs text-[var(--a-muted)]">{s.note}</p> : null}
           </button>
         ))}
@@ -558,12 +789,10 @@ function Overview({ orders, statOrders, reviews, loading, go, onReload, demo }: 
         </section>
         <section className="a-panel min-w-0 p-5">
           <h2 className="font-display text-lg">Топ товаров недели</h2>
-          <div className="mt-4">
-            {d.top.length ? <BarList data={d.top} /> : <p className="text-sm text-[var(--a-muted)]">Заказов за неделю пока нет.</p>}
-          </div>
+          <div className="mt-4">{d.top.length ? <BarList data={d.top} /> : <p className="text-sm text-[var(--a-muted)]">Заказов за неделю пока нет.</p>}</div>
         </section>
       </div>
-      <h2 className="mb-3 mt-10 font-display text-xl">Последние заказы</h2>
+      <h2 className="font-display mb-3 mt-10 text-xl">Последние заказы</h2>
       {orders.length ? (
         <ul className="a-panel divide-y divide-[var(--a-line)]">
           {orders.slice(0, 5).map((o) => (
@@ -586,36 +815,38 @@ function Overview({ orders, statOrders, reviews, loading, go, onReload, demo }: 
   );
 }
 
-function StatusChip({ s }: { s: { label: string; color: string } }) {
-  return (
-    <span className="a-chip" style={{ color: s.color, background: "color-mix(in srgb, currentColor 13%, transparent)" }}>
-      {s.label}
-    </span>
-  );
-}
-
 /* ——————————————————— заказы ——————————————————— */
 
-function Orders({ orders, loading, onPatch, onReload, demo }: { orders: Order[]; loading: boolean; onPatch: (id: number, p: Partial<Order>) => void; onReload: () => void; demo: boolean }) {
+function Orders({ orders, loading, onPatch, onReload }: { orders: Order[]; loading: boolean; onPatch: (id: number, p: OrderPatch) => void; onReload: () => void }) {
   const [filter, setFilter] = useState<OrderStatus | "all">("all");
+  const [q, setQ] = useState("");
   const [open, setOpen] = useState<number | null>(null);
-  const list = filter === "all" ? orders : orders.filter((o) => o.status === filter);
+  const list = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    const digits = s.replace(/\D/g, "");
+    return orders.filter(
+      (o) =>
+        (filter === "all" || o.status === filter) &&
+        (!s || o.name.toLowerCase().includes(s) || (o.code ?? "").toLowerCase().includes(s) || (digits.length >= 3 && o.phone.replace(/\D/g, "").includes(digits))),
+    );
+  }, [orders, filter, q]);
   return (
     <>
       <Head title="Заказы">
-        {!demo ? (
-          <button type="button" className="a-btn a-btn-line" onClick={onReload} disabled={loading}>
-            {loading ? "Загружаем…" : "Обновить"}
-          </button>
-        ) : null}
+        <button type="button" className="a-btn a-btn-line" onClick={onReload} disabled={loading}>
+          {loading ? "Загружаем…" : "Обновить"}
+        </button>
       </Head>
-      <div className="mb-4 flex flex-wrap gap-1.5">
-        {(["all", ...Object.keys(ORDER_STATUS)] as (OrderStatus | "all")[]).map((f) => (
-          <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} className="a-tab rounded-full px-3.5 py-1.5 text-sm text-[var(--a-muted)] hover:text-[var(--a-text)]">
-            {f === "all" ? "Все" : ORDER_STATUS[f].label}
-            <span className="a-num ml-1.5 opacity-60">{f === "all" ? orders.length : orders.filter((o) => o.status === f).length}</span>
-          </button>
-        ))}
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap gap-1.5">
+          {(["all", ...Object.keys(ORDER_STATUS)] as (OrderStatus | "all")[]).map((f) => (
+            <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} className="a-tab rounded-full px-3.5 py-1.5 text-sm text-[var(--a-muted)] hover:text-[var(--a-text)]">
+              {f === "all" ? "Все" : ORDER_STATUS[f].label}
+              <span className="a-num ml-1.5 opacity-60">{f === "all" ? orders.length : orders.filter((o) => o.status === f).length}</span>
+            </button>
+          ))}
+        </div>
+        <input className="a-input lg:max-w-xs" type="search" placeholder="Имя, телефон или номер" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Поиск заказа" />
       </div>
       {list.length ? (
         <ul className="space-y-2.5">
@@ -624,8 +855,9 @@ function Orders({ orders, loading, onPatch, onReload, demo }: { orders: Order[];
               <button type="button" onClick={() => setOpen(open === o.id ? null : o.id)} aria-expanded={open === o.id} className="flex w-full flex-wrap items-center gap-x-5 gap-y-1.5 px-5 py-4 text-left">
                 <span className="a-num font-semibold">№{o.id}</span>
                 <span className="text-sm text-[var(--a-muted)]">{when(o.created_at)}</span>
-                <span className="min-w-0 flex-1 truncate">{o.name}</span>
-                <span className="text-sm text-[var(--a-muted)]">{methodLabel(o.method)}</span>
+                <span className="min-w-0 flex-1 truncate max-sm:order-last max-sm:basis-full">{o.name}</span>
+                <span className="hidden font-mono text-xs text-[var(--a-muted)] xl:inline">{o.code}</span>
+                <span className="hidden text-sm text-[var(--a-muted)] md:inline">{methodLabel(o.method)}</span>
                 <span className="a-num font-semibold">{sum(o.total)}</span>
                 <StatusChip s={ORDER_STATUS[o.status]} />
                 <StaffBadge name={o.updated_by} title={o.updated_by ? `Последней меняла: ${o.updated_by}${o.updated_at ? `, ${when(o.updated_at)}` : ""}` : undefined} />
@@ -646,10 +878,51 @@ function Orders({ orders, loading, onPatch, onReload, demo }: { orders: Order[];
                       ))}
                     </ul>
                     <dl className="mt-5 space-y-1.5 border-t border-[var(--a-line)] pt-4 text-sm">
-                      <div className="flex gap-2"><dt className="w-24 shrink-0 text-[var(--a-muted)]">Телефон</dt><dd className="a-num select-all">{o.phone}</dd></div>
-                      <div className="flex gap-2"><dt className="w-24 shrink-0 text-[var(--a-muted)]">Получение</dt><dd>{methodLabel(o.method)}{o.address ? `, ${o.address}` : ""}</dd></div>
-                      {o.comment ? <div className="flex gap-2"><dt className="w-24 shrink-0 text-[var(--a-muted)]">Комментарий</dt><dd>{o.comment}</dd></div> : null}
-                      <div className="flex gap-2"><dt className="w-24 shrink-0 text-[var(--a-muted)]">Язык</dt><dd>{o.lang === "ru" ? "Русский" : "O‘zbekcha"}</dd></div>
+                      <div className="flex gap-2">
+                        <dt className="w-24 shrink-0 text-[var(--a-muted)]">Телефон</dt>
+                        <dd>
+                          <a className="a-num select-all underline-offset-4 hover:underline" href={`tel:${o.phone.replace(/[^\d+]/g, "")}`}>
+                            {o.phone}
+                          </a>
+                        </dd>
+                      </div>
+                      <div className="flex gap-2">
+                        <dt className="w-24 shrink-0 text-[var(--a-muted)]">Получение</dt>
+                        <dd>
+                          {methodLabel(o.method)}
+                          {o.address ? `, ${o.address}` : ""}
+                        </dd>
+                      </div>
+                      <div className="flex gap-2">
+                        <dt className="w-24 shrink-0 text-[var(--a-muted)]">Язык</dt>
+                        <dd>{o.lang === "ru" ? "Русский" : "O‘zbekcha"}</dd>
+                      </div>
+                      {o.comment ? (
+                        <div className="flex gap-2">
+                          <dt className="w-24 shrink-0 text-[var(--a-muted)]">Комментарий</dt>
+                          <dd>{o.comment}</dd>
+                        </div>
+                      ) : null}
+                      {o.code ? (
+                        <div className="flex gap-2">
+                          <dt className="w-24 shrink-0 text-[var(--a-muted)]">Чек</dt>
+                          <dd className="font-mono text-[0.82rem]">{o.code}</dd>
+                        </div>
+                      ) : null}
+                      {o.note ? (
+                        <div className="flex gap-2">
+                          <dt className="w-24 shrink-0 text-[var(--a-muted)]">Заметка</dt>
+                          <dd>
+                            <span className="whitespace-pre-line">{o.note}</span>
+                            {o.note_at ? (
+                              <span className="mt-0.5 block text-xs text-[var(--a-muted)]">
+                                {when(o.note_at)}
+                                {o.note_by ? ` · ${o.note_by}` : ""}
+                              </span>
+                            ) : null}
+                          </dd>
+                        </div>
+                      ) : null}
                     </dl>
                   </div>
                   <div className="space-y-4">
@@ -657,13 +930,19 @@ function Orders({ orders, loading, onPatch, onReload, demo }: { orders: Order[];
                       <legend className="mb-2 text-sm font-medium">Статус</legend>
                       <div className="flex flex-wrap gap-1.5">
                         {(Object.keys(ORDER_STATUS) as OrderStatus[]).map((st) => (
-                          <button key={st} type="button" aria-pressed={o.status === st} onClick={() => onPatch(o.id, { status: st })} className="a-tab rounded-full border border-[var(--a-line)] px-3 py-1.5 text-sm text-[var(--a-muted)] hover:text-[var(--a-text)]">
+                          <button
+                            key={st}
+                            type="button"
+                            aria-pressed={o.status === st}
+                            onClick={() => o.status !== st && onPatch(o.id, { status: st })}
+                            className="a-tab rounded-full border border-[var(--a-line)] px-3 py-1.5 text-sm text-[var(--a-muted)] hover:text-[var(--a-text)]"
+                          >
                             {ORDER_STATUS[st].label}
                           </button>
                         ))}
                       </div>
                     </fieldset>
-                    <NoteField value={o.note ?? ""} onSave={(note) => onPatch(o.id, { note: note || null })} />
+                    <NoteField id={o.id} value={o.note ?? ""} onSave={(note) => onPatch(o.id, { note: note || null })} />
                   </div>
                 </div>
               ) : null}
@@ -671,20 +950,57 @@ function Orders({ orders, loading, onPatch, onReload, demo }: { orders: Order[];
           ))}
         </ul>
       ) : (
-        <Empty>{loading ? "Загружаем…" : filter === "all" ? "Заказов пока нет." : "В этом статусе заказов нет."}</Empty>
+        <Empty>{loading ? "Загружаем…" : filter === "all" && !q ? "Заказов пока нет." : "Таких заказов нет."}</Empty>
       )}
     </>
   );
 }
 
-function NoteField({ value, onSave }: { value: string; onSave: (v: string) => void }) {
+function NoteField({ id, value, onSave }: { id: number; value: string; onSave: (v: string) => void }) {
   const [v, setV] = useState(value);
   const [saved, setSaved] = useState(false);
+  // сохранённая заметка показана слева, под чеком; здесь поле открывается снова по кнопке
+  const [editing, setEditing] = useState(!value);
+  if (!editing)
+    return (
+      <button
+        type="button"
+        className="a-btn a-btn-line"
+        onClick={() => {
+          setV(value);
+          setSaved(false);
+          setEditing(true);
+        }}
+      >
+        Изменить заметку
+      </button>
+    );
   return (
     <div>
-      <label className="mb-1.5 block text-sm font-medium" htmlFor="a-note">Заметка менеджера</label>
-      <textarea id="a-note" className="a-input min-h-20 resize-y" value={v} onChange={(e) => { setV(e.target.value); setSaved(false); }} placeholder="Например: клиент заберёт в субботу" maxLength={1000} />
-      <button type="button" className="a-btn a-btn-line mt-2" disabled={saved || v.trim() === value} onClick={() => { onSave(v.trim()); setSaved(true); }}>
+      <label className="mb-1.5 block text-sm font-medium" htmlFor={`a-note-${id}`}>
+        Заметка менеджера
+      </label>
+      <textarea
+        id={`a-note-${id}`}
+        className="a-input min-h-20 resize-y"
+        value={v}
+        onChange={(e) => {
+          setV(e.target.value);
+          setSaved(false);
+        }}
+        placeholder="Например: доставка в субботу после 18:00"
+        maxLength={1000}
+      />
+      <button
+        type="button"
+        className="a-btn a-btn-line mt-2"
+        disabled={saved || v.trim() === value}
+        onClick={() => {
+          onSave(v.trim());
+          setSaved(true);
+          setEditing(!v.trim());
+        }}
+      >
         {saved ? "Сохранено" : "Сохранить заметку"}
       </button>
     </div>
@@ -693,9 +1009,13 @@ function NoteField({ value, onSave }: { value: string; onSave: (v: string) => vo
 
 /* ——————————————————— отзывы ——————————————————— */
 
-function Reviews({ reviews, loading, onModerate }: { reviews: AdminReview[]; loading: boolean; onModerate: (id: string, s: ReviewStatus | "delete") => void }) {
+function Reviews({ reviews, names, loading, onModerate }: { reviews: Review[]; names: Names; loading: boolean; onModerate: (id: string, s: ReviewStatus | "delete") => void }) {
   const [filter, setFilter] = useState<ReviewStatus>("pending");
   const list = reviews.filter((r) => r.status === filter);
+  const title = (slug: string) => {
+    const n = names.get(slug);
+    return n ? `${n.brand} ${n.name}` : slug;
+  };
   return (
     <>
       <Head title="Отзывы" />
@@ -718,7 +1038,7 @@ function Reviews({ reviews, loading, onModerate }: { reviews: AdminReview[]; loa
               <p className="mt-3 flex-1 whitespace-pre-line leading-relaxed">{r.text}</p>
               <p className="mt-3 text-sm">
                 <span className="font-semibold">{r.name}</span>
-                <span className="text-[var(--a-muted)]"> · {productName(r.product)} · {r.lang === "ru" ? "RU" : "UZ"}</span>
+                <span className="text-[var(--a-muted)]"> · {title(r.product)} · {r.lang === "ru" ? "RU" : "UZ"}</span>
               </p>
               {r.moderated_by ? (
                 <p className="mt-2">
@@ -749,208 +1069,29 @@ function Reviews({ reviews, loading, onModerate }: { reviews: AdminReview[]; loa
           ))}
         </ul>
       ) : (
-        <Empty>{loading ? "Загружаем…" : filter === "pending" ? "Новых отзывов нет — всё проверено." : "Здесь пока пусто."}</Empty>
+        <Empty>{loading ? "Загружаем…" : filter === "pending" ? "Новых отзывов нет, всё проверено." : "Здесь пока пусто."}</Empty>
       )}
-    </>
-  );
-}
-
-/* ——————————————————— товары ——————————————————— */
-
-/** Строк за раз: товаров больше тысячи */
-const ROWS = 100;
-type ListItem = (typeof products)[number] & { origin: "catalog" | "edited" | "admin"; hidden?: boolean; by?: string | null; createdBy?: string | null };
-
-function Products({ onAdd, token, demo }: { onAdd: () => void; token?: string; demo: boolean }) {
-  const [q, setQ] = useState("");
-  const [cat, setCat] = useState<Category | "all">("all");
-  const [rows, setRows] = useState<ShopProductRow[]>([]);
-  const [editing, setEditing] = useState<EditTarget | null>(null);
-
-  // каталог из Telegram-канала (public/catalog.json)
-  const [channel, setChannel] = useState<ProductWithImages[]>([]);
-  const [shown, setShown] = useState(ROWS);
-  useEffect(() => {
-    let alive = true;
-    loadChannel().then((l) => alive && setChannel(l));
-    return () => {
-      alive = false;
-    };
-  }, []);
-  // товары из админки и правки товаров каталога (таблица shop_products)
-  const load = useCallback(async () => {
-    if (demo || !token) return;
-    try {
-      setRows(await rest<ShopProductRow[]>("shop_products?select=*&order=created_at.desc", { token }));
-    } catch {
-      /* таблицы ещё нет */
-    }
-  }, [demo, token]);
-  useEffect(() => {
-    load();
-  }, [load]);
-  useEffect(() => {
-    if (!demo) return;
-    const ex = (slug: string, by: string): ShopProductRow | null => {
-      const p = products.find((x) => x.slug === slug);
-      return p
-        ? { slug, created_at: new Date().toISOString(), brand: p.brand, name: p.name, category: p.category, price: p.price, old_price: p.oldPrice ?? null, variants: p.variants ?? null, usd: p.usd ?? null, bottle: p.bottle ?? null, description_ru: p.description.ru, description_uz: p.description.uz, images: p.images, boutique: false, published: true, updated_by: by }
-        : null;
-    };
-    setRows([ex("armani-blush-balm-05", "Севара"), ex("louis-vuitton-moon-tale", "Малика")].filter((r): r is ShopProductRow => r !== null));
-  }, [demo]);
-
-  const all = useMemo<ListItem[]>(() => {
-    const bySlug = new Map(rows.map((r) => [r.slug, r]));
-    const catalog = [...channel, ...products].map((p): ListItem => {
-      const r = bySlug.get(p.slug);
-      if (!r) return { ...p, origin: "catalog" };
-      const e = rowToProduct(r);
-      return { ...p, ...e, images: e.images.length ? e.images : p.images, dynamic: p.dynamic, origin: "edited", by: r.updated_by ?? r.created_by };
-    });
-    const added = rows
-      .filter((r) => !catalog.some((p) => p.slug === r.slug))
-      .map((r): ListItem => ({ ...rowToProduct(r), origin: "admin", hidden: !r.published, createdBy: r.created_by, by: r.updated_by }));
-    // сначала добавленные и изменённые сотрудницами — их видно сразу
-    return [...added, ...catalog.filter((p) => p.origin === "edited"), ...catalog.filter((p) => p.origin === "catalog")];
-  }, [rows, channel]);
-
-  const list = useMemo(() => {
-    const query = q.trim().toLowerCase();
-    return all.filter(
-      (p) =>
-        (cat === "all" || p.category === cat) &&
-        (!query || `${p.brand} ${p.name}`.toLowerCase().includes(query)),
-    );
-  }, [q, cat, all]);
-
-  const startEdit = (p: ListItem) => {
-    window.scrollTo({ top: 0 });
-    setEditing({
-      slug: p.slug,
-      isCatalog: p.origin !== "admin",
-      hasEdit: p.origin === "edited",
-      product: p,
-      onDone: () => {
-        setEditing(null);
-        load();
-      },
-    });
-  };
-
-  if (editing) return <AddProduct key={editing.slug} token={token} demo={demo} edit={editing} />;
-
-  const price = (p: ListItem) =>
-    p.usd ? p.usd.map((u) => `${u.label}: ${u.usd} $`).join(" · ") : p.variants && p.variants.length > 1 ? `от ${sum(Math.min(...p.variants.map((v) => v.price)))}` : p.price ? sum(p.price) : "по запросу";
-  return (
-    <>
-      <Head title="Товары">
-        <button type="button" className="a-btn a-btn-gold" onClick={onAdd}>
-          + Добавить товар
-        </button>
-      </Head>
-      <p className="a-panel mb-5 px-4 py-3 text-sm text-[var(--a-muted)]">
-        Здесь все {all.length} товаров сайта. Любой товар можно изменить кнопкой «Редактировать» — цену, название, описание, фото, варианты. Изменения
-        видны на сайте сразу, без пересборки. Новые товары — кнопкой «Добавить товар».
-      </p>
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-        <input className="a-input sm:max-w-sm" type="search" placeholder="Поиск по названию или бренду" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Поиск товаров" />
-        <select className="a-input sm:max-w-56" value={cat} onChange={(e) => setCat(e.target.value as typeof cat)} aria-label="Раздел">
-          <option value="all">Все разделы</option>
-          {ALL_CATEGORIES.map((c) => (
-            <option key={c} value={c}>{CATEGORY_RU[c]}</option>
-          ))}
-        </select>
-      </div>
-      <div className="a-panel overflow-x-auto">
-        <table className="w-full min-w-[46rem] text-left text-sm">
-          <thead className="text-xs text-[var(--a-muted)]">
-            <tr className="border-b border-[var(--a-line)]">
-              <th className="px-4 py-3 font-medium">Товар</th>
-              <th className="px-4 py-3 font-medium">Раздел</th>
-              <th className="px-4 py-3 font-medium">Цена</th>
-              <th className="px-4 py-3 font-medium"><span className="sr-only">Ссылка</span></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--a-line)]">
-            {list.slice(0, shown).map((p) => (
-              <tr key={p.slug} className="hover:bg-[var(--a-raised)]/40">
-                <td className="px-4 py-2.5">
-                  <div className="flex items-center gap-3">
-                    {p.images[0] ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- маленькое превью
-                      <img src={p.images[0]} alt="" loading="lazy" className="size-11 shrink-0 rounded-lg object-cover" />
-                    ) : (
-                      <span className="size-11 shrink-0 rounded-lg bg-[var(--a-raised)]" />
-                    )}
-                    <span className="min-w-0">
-                      <span className="block text-xs text-[var(--a-muted)]">{p.brand}</span>
-                      <span className="block truncate">{p.name}</span>
-                    </span>
-                    {p.origin === "edited" ? <span className="a-chip shrink-0 text-[var(--a-gold)]">изменён</span> : null}
-                    {p.origin === "admin" ? <span className="a-chip shrink-0 text-[var(--a-blue)]">{p.hidden ? "скрыт" : "из админки"}</span> : null}
-                    {p.createdBy ? <StaffBadge name={p.createdBy} action="добавила" /> : null}
-                    {p.by && p.by !== p.createdBy ? <StaffBadge name={p.by} action={p.origin === "edited" ? "изменила" : "правила"} /> : null}
-                  </div>
-                </td>
-                <td className="whitespace-nowrap px-4 py-2.5 text-[var(--a-muted)]">{CATEGORY_RU[p.category]}</td>
-                <td className="a-num whitespace-nowrap px-4 py-2.5">{price(p)}</td>
-                <td className="px-4 py-2.5">
-                  <div className="flex justify-end gap-1.5">
-                    <button type="button" className="a-btn a-btn-line" onClick={() => startEdit(p)}>
-                      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" />
-                        <path d="m13.5 6.5 4 4" />
-                      </svg>
-                      Редактировать
-                    </button>
-                    <a
-                      className="a-btn a-btn-quiet"
-                      href={productUrl(p.slug)}
-                      target="_blank"
-                      rel="noopener"
-                    >
-                      Открыть
-                    </a>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {list.length === 0 ? <p className="px-4 py-8 text-center text-sm text-[var(--a-muted)]">Ничего не нашлось.</p> : null}
-      </div>
-      {list.length > shown ? (
-        <button type="button" className="a-btn a-btn-line mx-auto mt-4 block" onClick={() => setShown(shown + ROWS)}>
-          Показать ещё, осталось {list.length - shown}
-        </button>
-      ) : null}
     </>
   );
 }
 
 /** Переключатель темы админки: тёмная ↔ светлая, выбор запоминается в браузере */
 function ThemeToggle({ wide }: { wide?: boolean }) {
-  const [light, setLight] = useState(false);
-  useEffect(() => setLight(document.body.dataset.theme === "light"), []);
+  const [light, setLight] = useState(true);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- тема уже выставлена скриптом до отрисовки, здесь только читаем её
+  useEffect(() => setLight(document.body.dataset.theme !== "dark"), []);
   const flip = () => {
     const next = !light;
     setLight(next);
-    if (next) document.body.dataset.theme = "light";
-    else delete document.body.dataset.theme;
+    if (next) delete document.body.dataset.theme;
+    else document.body.dataset.theme = "dark";
     try {
       localStorage.setItem("admin-theme", next ? "light" : "dark");
     } catch {}
   };
   const label = light ? "Тёмная тема" : "Светлая тема";
   return (
-    <button
-      type="button"
-      onClick={flip}
-      aria-label={label}
-      title={label}
-      className={`a-btn a-btn-line ${wide ? "w-full" : "size-10 px-0"}`}
-    >
+    <button type="button" onClick={flip} aria-label={label} title={label} className={`a-btn a-btn-line ${wide ? "w-full" : "size-10 px-0"}`}>
       <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
         {light ? (
           <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />

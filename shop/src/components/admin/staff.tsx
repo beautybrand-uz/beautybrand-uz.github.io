@@ -16,6 +16,9 @@ export const STAFF: Staff[] = [
   { name: "Севара", login: "sevara@beautybrand.uz", role: "Контент и товары", color: "#8fb8c9" },
 ];
 
+/** Администратор: ставит сотрудницам новые пароли */
+export const OWNER = STAFF.find((s) => s.role === "Администратор");
+
 export const staffByName = (name?: string | null) => STAFF.find((s) => s.name === name);
 
 /** Кто сейчас работает в админке */

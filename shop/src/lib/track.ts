@@ -1,10 +1,10 @@
 import { rest, supabaseEnabled } from "./supabase";
 
 /**
- * Анонимные события для аналитики спроса в админке: просмотр товара и добавление в корзину.
+ * Анонимные события для аналитики спроса в админке: просмотр, корзина, избранное и что искали.
  * Просмотр одного товара считается один раз за сессию. Ошибки молча игнорируются.
  */
-export function track(type: "view" | "add", product: string) {
+export function track(type: "view" | "add" | "fav" | "search", product: string) {
   if (!supabaseEnabled || typeof window === "undefined") return;
   if (type === "view") {
     try {

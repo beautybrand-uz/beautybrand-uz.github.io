@@ -222,7 +222,7 @@ const ru: Dict = {
     pickup: "Самовывоз из двух магазинов в Ташкенте",
     order: "Заказать в Telegram",
     orderText: (name, price) => `Здравствуйте! Хочу заказать ${name} — ${price}.`,
-    bottle: "Полный флакон под заказ",
+    bottle: "Можно заказать",
    
   },
   cart: {
@@ -289,7 +289,7 @@ const ru: Dict = {
   notFound: { title: "Такой страницы нет", action: "Вернуться в каталог" },
   reviews: {
     title: "Отзывы",
-    lead: "Что говорят покупатели и наши подписчики об ароматах и косметике.",
+    lead: "Что говорят о косметике покупатели и наши подписчики.",
     product: "Отзывы",
     empty: "Пока нет отзывов. Будьте первым — это поможет другим с выбором.",
     count: (n) => `${n} ${plural(n, "отзыв", "отзыва", "отзывов")}`,
@@ -299,7 +299,7 @@ const ru: Dict = {
     ratingLabel: (n) => `${n} из 5`,
     name: "Имя",
     text: "Отзыв",
-    textHint: "Как вам товар? Стойкость, аромат, текстура…",
+    textHint: "Как вам товар? Стойкость, оттенок, текстура…",
     submit: "Отправить отзыв",
     sending: "Отправляем…",
     thanks: "Спасибо! Отзыв появится на сайте после проверки.",
@@ -399,7 +399,7 @@ const uz: Dict = {
     pickup: "Toshkentdagi ikki do‘kondan olib ketish",
     order: "Telegramda buyurtma berish",
     orderText: (name, price) => `Assalomu alaykum! ${name} buyurtma bermoqchiman — ${price}.`,
-    bottle: "To‘liq flakon buyurtma asosida",
+    bottle: "Buyurtma berish mumkin",
    
   },
   cart: {

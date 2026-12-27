@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { LangSwitch } from "./header-client";
 import type { SwatchName } from "./swatch";
 import type { Locale } from "@/lib/i18n";
+import { useSite } from "@/lib/site-data";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
@@ -17,14 +18,13 @@ export function MobileMenu({
   items,
   sections,
   labels,
-  phone,
 }: {
   lang: Locale;
   items: Item[];
   sections: { href: string; label: string }[];
   labels: { menu: string; close: string; sections: string; admin: string; call: string };
-  phone: { display: string; tel: string };
 }) {
+  const { phone } = useSite();
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const pathname = usePathname();

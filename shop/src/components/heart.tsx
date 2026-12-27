@@ -2,6 +2,7 @@
 
 import { favorites, useFavorites } from "@/lib/saved";
 import type { Locale } from "@/lib/i18n";
+import { track } from "@/lib/track";
 
 const T = {
   ru: { add: "В избранное", remove: "Убрать из избранного" },
@@ -23,7 +24,10 @@ export function Heart({ slug, name, lang, className = "" }: { slug: string; name
   return (
     <button
       type="button"
-      onClick={() => favorites.toggle(slug)}
+      onClick={() => {
+        if (!on) track("fav", slug);
+        favorites.toggle(slug);
+      }}
       aria-pressed={on}
       aria-label={`${on ? t.remove : t.add}: ${name}`}
       title={on ? t.remove : t.add}
