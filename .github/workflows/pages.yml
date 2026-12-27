@@ -44,7 +44,16 @@ jobs:
           cat > out/index.html <<'HTML'
           <!doctype html>
           <html lang="ru"><head><meta charset="utf-8">
-          <title>BeautyBrand Uz</title>
+          <title>BeautyBrand Uz — оригинальная косметика в Ташкенте</title>
+          <meta property="og:title" content="BeautyBrand Uz — оригинальная косметика в Ташкенте">
+          <meta property="og:description" content="Брендовая косметика со всего мира. Только оригинал, всё в наличии. Заказ в Telegram.">
+          <meta property="og:site_name" content="BeautyBrand Uz">
+          <meta property="og:type" content="website">
+          <meta property="og:url" content="https://beautybrand.uz/">
+          <meta property="og:image" content="https://beautybrand.uz/og/ru.jpg">
+          <meta property="og:image:width" content="1200">
+          <meta property="og:image:height" content="630">
+          <meta name="twitter:card" content="summary_large_image">
           <meta http-equiv="refresh" content="0; url=./ru/">
           <script>location.replace((navigator.language || "").toLowerCase().startsWith("uz") ? "./uz/" : "./ru/");</script>
           </head><body><a href="./ru/">BeautyBrand Uz</a></body></html>
