@@ -238,7 +238,7 @@ export function Vitrina({ lang, zone, start }: { lang: Locale; zone: Zone; start
                   {L.brand}
                 </option>
                 {allBrands.map(([b, n]) => (
-                  <option key={b} value={b} className="bg-paper text-ink">
+                  <option key={b} value={b}>
                     {b} ({n})
                   </option>
                 ))}

@@ -13,13 +13,13 @@ const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
  * Парфюм сюда не ставим: для него отдельный сайт. Чтобы заменить товар, нужны фото без фона и строка здесь.
  */
 const ITEMS: { slug: string; file: string; w: number; h: number; mm: number }[] = [
-  { slug: "guerlain-abeille-royale-shampoo", file: "guerlain-abeille", w: 233, h: 640, mm: 190 },
-  { slug: "charlotte-tilbury-k-i-s-s-i-n-g-lipstick", file: "ct-kissing", w: 280, h: 598, mm: 100 },
+  { slug: "guerlain-abeille-royale-shampoo", file: "guerlain-abeille", w: 233, h: 635, mm: 189 },
+  { slug: "charlotte-tilbury-k-i-s-s-i-n-g-lipstick", file: "ct-kissing", w: 280, h: 593, mm: 99 },
   { slug: "estee-lauder-double-wear-foundation", file: "estee-double-wear", w: 302, h: 637, mm: 118 },
   { slug: "oribe-shampoo-for-beautiful-color", file: "oribe-color", w: 526, h: 871, mm: 162 },
   { slug: "ysl-make-me-blush", file: "ysl-blush", w: 511, h: 572, mm: 90 },
   { slug: "la-sultane-de-saba-amber-vanilla-patchouli-body-lotion", file: "sultane-lotion", w: 375, h: 851, mm: 172 },
-  { slug: "gisou-honey-gloss-ceramide-therapy-hair-mask-230-ml", file: "gisou-honey", w: 460, h: 377, mm: 70 },
+  { slug: "gisou-honey-gloss-ceramide-therapy-hair-mask-230-ml", file: "gisou-honey", w: 460, h: 358, mm: 66 },
   { slug: "bobbi-brown-luxe-lipstick", file: "bobbi-luxe", w: 334, h: 631, mm: 96 },
   { slug: "kerastase-nutritive-8h-magic-night-serum", file: "kerastase-night", w: 203, h: 639, mm: 172 },
 ];
@@ -53,9 +53,6 @@ export function Vanity({ lang, brands }: { lang: Locale; brands: number }) {
                 <span className="vanity-thing">
                   {/* eslint-disable-next-line @next/next/no-img-element -- вырезанный предмет, размер считает CSS */}
                   <img src={`${BASE}/brand/vanity/${file}.webp`} alt="" width={w} height={h} fetchPriority={i < 4 ? "high" : "auto"} draggable={false} />
-                  {/* отражение в столешнице */}
-                  {/* eslint-disable-next-line @next/next/no-img-element -- то же фото, уже загружено */}
-                  <img src={`${BASE}/brand/vanity/${file}.webp`} alt="" aria-hidden width={w} height={h} className="vanity-mirror" draggable={false} />
                 </span>
                 <span className="vanity-tag">
                   <span className="block text-sm font-semibold">{p!.brand}</span>

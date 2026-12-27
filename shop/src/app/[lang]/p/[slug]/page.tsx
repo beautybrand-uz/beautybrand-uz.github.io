@@ -62,7 +62,7 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/p/[slug
       />
 
       <div className="mt-4 grid gap-6 font-product md:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] md:gap-8 xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)_minmax(0,24rem)] xl:gap-10">
-        <div className="mx-auto w-full max-w-[27rem] md:mx-0">
+        <div className="product-photo">
           <Gallery images={p.images} video={p.video} alt={`${p.brand} ${p.name}`} slug={p.slug} />
         </div>
         <div className="min-w-0 md:pt-1">

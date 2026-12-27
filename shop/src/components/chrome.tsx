@@ -49,16 +49,30 @@ export function Header({ lang }: { lang: Locale }) {
     <>
       {/* лента сверху — уезжает при прокрутке, шапка остаётся */}
       <div className="bg-ink text-[0.78rem] text-paper/80">
-        <div className="shell flex h-9 items-center justify-between gap-4">
-          <ul className="flex min-w-0 items-center gap-x-4 overflow-hidden whitespace-nowrap">
+        <div className="shell flex flex-wrap items-center justify-between gap-x-4 md:grid md:h-11 md:grid-cols-[1fr_auto_1fr]">
+          {/* бутик-партнёр с ароматами: на телефоне — своей строкой, дальше — посередине ленты */}
+          <a
+            href={lang === "uz" ? `${MARI.site}uz/` : MARI.site}
+            target="_blank"
+            rel="noopener"
+            className="group -mx-(--gutter) flex h-11 w-[100vw] items-center justify-center gap-3 border-b border-paper/12 text-paper/85 transition-colors hover:text-paper md:order-2 md:mx-0 md:w-auto md:border-0"
+          >
+            <span>{lang === "ru" ? "Ароматы" : "Atirlar"}</span>
+            {/* eslint-disable-next-line @next/next/no-img-element -- логотип бутика, вектор */}
+            <img src={`${BASE}/brand/maison-de-mari.svg`} alt="Maison De Mari" width={13025} height={1510} className="h-[1.35rem] w-auto" />
+            <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" className="text-gold transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+              <path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </a>
+          <ul className="flex h-9 min-w-0 items-center gap-x-4 overflow-hidden whitespace-nowrap md:order-1">
             {t.nav.ribbon.map((r, i) => (
-              <li key={r} className={`items-center gap-4 ${i === 0 ? "flex" : "hidden sm:flex"}`}>
+              <li key={r} className={`items-center gap-4 ${["flex", "hidden sm:flex md:hidden lg:flex", "hidden sm:flex md:hidden xl:flex"][i]}`}>
                 {i > 0 ? <span className="text-[0.55rem] text-gold" aria-hidden>✦</span> : null}
                 {r}
               </li>
             ))}
           </ul>
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex shrink-0 items-center gap-3 md:order-3 md:justify-self-end">
             <a href={`tel:${PHONE.tel}`} className="font-semibold tracking-wide text-gold hover:text-paper">
               {PHONE.display}
             </a>

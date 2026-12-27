@@ -80,7 +80,7 @@ export function CartButton({ label }: { label: string }) {
         />
         <path d="M9 10V6.5a3 3 0 0 1 6 0V10" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
       </svg>
-      <span className="hidden sm:inline">{label}</span>
+      <span className="hidden sm:inline lg:hidden xl:inline">{label}</span>
       <span
         className={`min-w-5 rounded-full bg-paper px-1.5 text-center font-sans text-[0.75rem] font-bold leading-5 text-ink ${
           bump ? "bump" : ""
