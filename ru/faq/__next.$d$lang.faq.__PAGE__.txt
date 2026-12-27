@@ -1,0 +1,36 @@
+3:"$Sreact.fragment"
+4:"/_next/static/chunks/1ua2kfq9s-me6.js"
+5:I[39756,["$4"],"default"]
+6:I[37457,["$4"],"default"]
+b:"/_next/static/chunks/43-xdifp4u89s.js"
+c:"/_next/static/chunks/1dejh3jgy-daz.js"
+d:"/_next/static/chunks/3gvboexeqtu0a.js"
+e:"/_next/static/chunks/0s5vhx_gd5n4i.js"
+f:"/_next/static/chunks/1-7k7qqork1hk.js"
+10:"/_next/static/chunks/21bb11flqpbwj.js"
+11:"/_next/static/chunks/2mek2dj43_ntk.js"
+12:I[69764,["$b","$c","$d","$e","$f","$10","$11"],"FaqList"]
+13:I[69764,["$b","$c","$d","$e","$f","$10","$11"],"FaqHelp"]
+14:I[69764,["$b","$c","$d","$e","$f","$10","$11"],"OrderPath"]
+16:I[97367,["$4"],"OutletBoundary"]
+17:"$Sreact.suspense"
+1a:"ViewportBoundary"
+1b:I[97367,["$4"],"$1a"]
+1c:"MetadataBoundary"
+1d:I[97367,["$4"],"$1c"]
+1e:I[27201,["$4"],"IconMark"]
+8:X
+8:C
+9:X
+15:Tacf,{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Это точно оригинал?","acceptedAnswer":{"@type":"Answer","text":"Да, мы продаём только оригинальную косметику. Можно прийти в любой из двух магазинов и посмотреть товар перед покупкой."}},{"@type":"Question","name":"Как оформить заказ?","acceptedAnswer":{"@type":"Answer","text":"Добавьте товары в корзину и заполните имя и телефон. Откроется чат с менеджером @beautybrandcosmetics в Telegram с готовым текстом заказа, останется нажать «Отправить»."}},{"@type":"Question","name":"Как работает доставка?","acceptedAnswer":{"@type":"Answer","text":"Доставляем по Ташкенту. Выберите доставку в корзине и укажите адрес, а менеджер назовёт стоимость и время, когда подтвердит заказ."}},{"@type":"Question","name":"Где забрать заказ самому?","acceptedAnswer":{"@type":"Answer","text":"Ц5, проспект Шарафа Рашидова, 60, ежедневно 10:00–20:00; Ц1, улица Буюк Ипак Йули, 26, ежедневно 10:00–22:00. Магазин можно выбрать в корзине."}},{"@type":"Question","name":"Как оплатить?","acceptedAnswer":{"@type":"Answer","text":"Способ оплаты менеджер подтвердит вместе с заказом в Telegram."}},{"@type":"Question","name":"Можно ли обменять или вернуть товар?","acceptedAnswer":{"@type":"Answer","text":"После заказа сайт выдаёт чек с QR-кодом. Сохраните его: по чеку менеджер найдёт заказ и подскажет условия обмена и возврата."}},{"@type":"Question","name":"Не знаю, какой оттенок или средство выбрать","acceptedAnswer":{"@type":"Answer","text":"Напишите менеджеру в Telegram, что ищете и на какой бюджет. Или приходите в магазин и посмотрите оттенки вживую."}},{"@type":"Question","name":"Нужного товара нет на сайте","acceptedAnswer":{"@type":"Answer","text":"На сайте не весь ассортимент. Спросите менеджера в Telegram и следите за каналом @beauty_branduz: новинки появляются там раньше."}}]}a:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","div",null,{"className":"shell pt-8 sm:pt-12","children":[["$","h1",null,{"className":"font-display text-3xl font-medium sm:text-4xl","children":"Вопросы и ответы"}],["$","p",null,{"className":"mt-2 max-w-[56ch] text-cocoa","children":[["$","span","0",{"className":"block not-first:mt-[0.35em]","children":"Заказ, доставка по Ташкенту, самовывоз, обмен и возврат."}]]}],["$","div",null,{"className":"mt-8 grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-9 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] xl:gap-14","children":[["$","$L12",null,{"lang":"ru"}],["$","div",null,{"className":"flex flex-col gap-4","children":[["$","$L13",null,{"lang":"ru"}],["$","$L14",null,{"lang":"ru"}]]}]]}],["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"$15"}}]]}],[["$","script","script-0",{"src":"/_next/static/chunks/2mek2dj43_ntk.js","async":true}]],["$","$L16",null,{"children":["$","$17",null,{"name":"Next.MetadataOutlet","children":"$@18"}]}]]}],"p":"$@19","v":null,"s":"$9"}}]]
+2:[["children",{"s":"faq","h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L5",null,{"parallelRouterKey":"children","template":["$","$L6",null,{}]}]]}],"p":"$@7","v":"$8","s":"$9"},"c":"$Qa"}]]
+1:[["children",{"s":{"n":"lang","t":"d","k":"ru","s":["admin","og","sitemap.xml"]},"h":48,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1b",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","meta","2",{"name":"theme-color","content":"#f9f7f0"}]]}],["$","$L1d",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$17",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Вопросы и ответы — BeautyBrand Uz"}],["$","meta","1",{"name":"description","content":"Заказ, доставка по Ташкенту, самовывоз, обмен и возврат."}],["$","link","2",{"rel":"manifest","href":"/manifest.webmanifest"}],["$","link","3",{"rel":"canonical","href":"https://beautybrand.uz/ru/faq/"}],["$","link","4",{"rel":"alternate","hrefLang":"ru","href":"https://beautybrand.uz/ru/faq/"}],["$","link","5",{"rel":"alternate","hrefLang":"uz","href":"https://beautybrand.uz/uz/faq/"}],["$","meta","6",{"property":"og:title","content":"Вопросы и ответы — BeautyBrand Uz"}],["$","meta","7",{"property":"og:description","content":"Заказ, доставка по Ташкенту, самовывоз, обмен и возврат."}],["$","meta","8",{"property":"og:site_name","content":"BeautyBrand Uz"}],["$","meta","9",{"property":"og:locale","content":"ru_RU"}],["$","meta","10",{"property":"og:image","content":"https://beautybrand.uz/og/ru.jpg"}],["$","meta","11",{"property":"og:image:width","content":"1200"}],["$","meta","12",{"property":"og:image:height","content":"630"}],["$","meta","13",{"property":"og:image:alt","content":"BeautyBrand Uz — оригинальная косметика в Ташкенте"}],["$","meta","14",{"property":"og:type","content":"website"}],["$","meta","15",{"name":"twitter:card","content":"summary_large_image"}],["$","meta","16",{"name":"twitter:title","content":"Вопросы и ответы — BeautyBrand Uz"}],["$","meta","17",{"name":"twitter:description","content":"Заказ, доставка по Ташкенту, самовывоз, обмен и возврат."}],["$","meta","18",{"name":"twitter:image","content":"https://beautybrand.uz/og/ru.jpg"}],["$","meta","19",{"name":"twitter:image:alt","content":"BeautyBrand Uz — оригинальная косметика в Ташкенте"}],["$","meta","20",{"name":"twitter:image:width","content":"1200"}],["$","meta","21",{"name":"twitter:image:height","content":"630"}],["$","link","22",{"rel":"icon","href":"/icon.png?icon.0ng92n8cgt3s3.png","sizes":"192x192","type":"image/png"}],["$","link","23",{"rel":"apple-touch-icon","href":"/apple-icon.png?apple-icon.129ixg9fh3-n3.png","sizes":"180x180","type":"image/png"}],["$","$L1e","24",{}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@1f","v":null,"s":"$9"}},"a":"$@20","u":"$@21","b":"-zIiNN8AiuPT4nK-ogmwm"}
+18:null
+21:true
+9:300
+9:C
+20:0
+7:"$undefined"
+1f:"$undefined"
+19:"$undefined"

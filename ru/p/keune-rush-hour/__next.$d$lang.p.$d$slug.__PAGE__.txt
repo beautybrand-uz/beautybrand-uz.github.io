@@ -1,0 +1,58 @@
+3:"$Sreact.fragment"
+4:"/_next/static/chunks/1ua2kfq9s-me6.js"
+5:I[39756,["$4"],"default"]
+6:I[37457,["$4"],"default"]
+d:"/_next/static/chunks/43-xdifp4u89s.js"
+e:"/_next/static/chunks/1dejh3jgy-daz.js"
+f:"/_next/static/chunks/3gvboexeqtu0a.js"
+10:"/_next/static/chunks/0s5vhx_gd5n4i.js"
+11:"/_next/static/chunks/1-7k7qqork1hk.js"
+12:"/_next/static/chunks/21bb11flqpbwj.js"
+13:"/_next/static/chunks/23-wphq8kv7mc.js"
+14:"/_next/static/chunks/29oyvnk_0xhq6.js"
+15:I[22016,["$d","$e","$f","$10","$11","$12","$13","$14"],""]
+16:I[36613,["$d","$e","$f","$10","$11","$12","$13","$14"],"Gallery"]
+17:I[36613,["$d","$e","$f","$10","$11","$12","$13","$14"],"ProductActions"]
+18:I[36613,["$d","$e","$f","$10","$11","$12","$13","$14"],"LiveText"]
+19:I[61451,["$d","$e","$f","$10","$11","$12","$13","$14"],"SalesNote"]
+1a:I[36613,["$d","$e","$f","$10","$11","$12","$13","$14"],"BuyBox"]
+29:"ViewportBoundary"
+2a:I[97367,["$4"],"$29"]
+2b:"MetadataBoundary"
+2c:I[97367,["$4"],"$2b"]
+2d:"$Sreact.suspense"
+2e:I[27201,["$4"],"IconMark"]
+8:X
+8:C
+9:X
+c:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","div",null,{"className":"shell pt-5","children":[["$","nav",null,{"aria-label":"Breadcrumb","children":[["$","ol",null,{"className":"flex items-center gap-x-2 overflow-hidden whitespace-nowrap text-sm text-cocoa","children":[["$","li","Главная",{"className":"flex items-center gap-2 shrink-0 hidden sm:flex","children":[null,["$","$L15",null,{"href":"/ru","className":"py-2 hover:text-ink","children":"Главная"}]]}],["$","li","Каталог",{"className":"flex items-center gap-2 shrink-0 ","children":[["$","span",null,{"aria-hidden":true,"className":"text-cocoa/50 hidden sm:inline","children":"/"}],["$","$L15",null,{"href":"/ru/catalog","className":"py-2 hover:text-ink","children":"Каталог"}]]}],["$","li","Волосы",{"className":"flex items-center gap-2 shrink-0 ","children":[["$","span",null,{"aria-hidden":true,"className":"text-cocoa/50 ","children":"/"}],["$","$L15",null,{"href":"/ru/c/hair","className":"py-2 hover:text-ink","children":"Волосы"}]]}],["$","li","Keune Rush Hour 2-in-1 Spray",{"className":"flex items-center gap-2 min-w-0 ","children":[["$","span",null,{"aria-hidden":true,"className":"text-cocoa/50 ","children":"/"}],["$","span",null,{"aria-current":"page","className":"truncate py-2 text-ink","children":"Keune Rush Hour 2-in-1 Spray"}]]}]]}],["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"{\"@context\":\"https://schema.org\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Главная\",\"item\":\"https://beautybrand.uz/ru\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Каталог\",\"item\":\"https://beautybrand.uz/ru/catalog\"},{\"@type\":\"ListItem\",\"position\":3,\"name\":\"Волосы\",\"item\":\"https://beautybrand.uz/ru/c/hair\"},{\"@type\":\"ListItem\",\"position\":4,\"name\":\"Keune Rush Hour 2-in-1 Spray\"}]}"}}]]}],["$","div",null,{"className":"mt-4 grid gap-6 font-product md:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] md:gap-8 xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)_minmax(0,24rem)] xl:gap-10","children":[["$","div",null,{"className":"product-photo","children":["$","$L16",null,{"images":["/products/keune-rush-hour-1.jpg","/products/keune-rush-hour-2.jpg"],"alt":"Keune Rush Hour 2-in-1 Spray","slug":"keune-rush-hour"}]}],["$","div",null,{"className":"min-w-0 md:pt-1","children":[["$","div",null,{"className":"flex items-center justify-between gap-3","children":[["$","$L15",null,{"href":"/ru/catalog?brand=Keune","className":"text-[0.78rem] font-semibold uppercase tracking-[0.12em] text-cocoa hover:text-rose-deep","children":"Keune"}],["$","$L17",null,{"slug":"keune-rush-hour","name":"Keune Rush Hour 2-in-1 Spray","lang":"ru"}]]}],["$","h1",null,{"className":"mt-1.5 text-[1.65rem] font-semibold leading-[1.08] tracking-[-0.03em] text-balance sm:text-[2rem]","children":["$","$L18",null,{"slug":"keune-rush-hour","field":"name","lang":"ru","fallback":"Rush Hour 2-in-1 Spray"}]}],["$","$L19",null,{"slug":"keune-rush-hour","lang":"ru"}],["$","p",null,{"className":"mt-3 max-w-[60ch] text-[0.95rem] leading-relaxed","children":["$","$L18",null,{"slug":"keune-rush-hour","field":"description","lang":"ru","fallback":"Ускоряет сушку феном и защищает волосы от температуры до 230 °C."}]}],["$","$L1a",null,{"slug":"keune-rush-hour","lang":"ru"}],["$","ul",null,{"className":"mt-5 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-line pt-4 text-[0.82rem] text-cocoa","children":[["$","li",null,{"children":"Только оригинал"}],["$","li",null,{"children":"Самовывоз из двух магазинов в Ташкенте"}],["$","li",null,{"children":["$","a",null,{"href":"https://t.me/beauty_branduz/16152","target":"_blank","rel":"noopener","className":"underline underline-offset-4 hover:text-ink","children":"Пост в канале"}]}]]}]]}],["$","div",null,{"className":"min-w-0 md:col-span-2 xl:col-span-1","children":["$","section",null,{"aria-labelledby":"details-title","className":"rounded-2xl border border-line bg-white/55 p-4 font-product sm:p-5","children":["$L1b",["$L1c","$L1d","$L1e","$L1f","$L20"]]}]}]]}],"$L21","$L22","$L23","$L24"]}],["$L25","$L26"],"$L27"]}],"p":"$@28","v":null,"s":"$9"}}]]
+a:[["children",{"s":{"n":"slug","t":"d","k":"keune-rush-hour","s":[]},"h":96,"d":{"r":["$","$3","c",{"children":[null,["$","$L5",null,{"parallelRouterKey":"children","template":["$","$L6",null,{}]}]]}],"p":"$@b","v":"$8","s":"$9"},"c":"$Qc"}]]
+2:[["children",{"s":"p","h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L5",null,{"parallelRouterKey":"children","template":["$","$L6",null,{}]}]]}],"p":"$@7","v":"$8","s":"$9"},"c":"$Qa"}]]
+1:[["children",{"s":{"n":"lang","t":"d","k":"ru","s":["admin","og","sitemap.xml"]},"h":48,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L2a",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","meta","2",{"name":"theme-color","content":"#f9f7f0"}]]}],["$","$L2c",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$2d",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Keune Rush Hour 2-in-1 Spray — BeautyBrand Uz"}],["$","meta","1",{"name":"description","content":"Ускоряет сушку феном и защищает волосы от температуры до 230 °C."}],["$","link","2",{"rel":"manifest","href":"/manifest.webmanifest"}],["$","link","3",{"rel":"canonical","href":"https://beautybrand.uz/ru/p/keune-rush-hour/"}],["$","link","4",{"rel":"alternate","hrefLang":"ru","href":"https://beautybrand.uz/ru/p/keune-rush-hour/"}],["$","link","5",{"rel":"alternate","hrefLang":"uz","href":"https://beautybrand.uz/uz/p/keune-rush-hour/"}],["$","meta","6",{"property":"og:title","content":"Keune Rush Hour 2-in-1 Spray — BeautyBrand Uz"}],["$","meta","7",{"property":"og:description","content":"Ускоряет сушку феном и защищает волосы от температуры до 230 °C."}],["$","meta","8",{"property":"og:image","content":"https://beautybrand.uz/products/keune-rush-hour-1.jpg"}],["$","meta","9",{"name":"twitter:card","content":"summary_large_image"}],["$","meta","10",{"name":"twitter:title","content":"Keune Rush Hour 2-in-1 Spray — BeautyBrand Uz"}],["$","meta","11",{"name":"twitter:description","content":"Ускоряет сушку феном и защищает волосы от температуры до 230 °C."}],["$","meta","12",{"name":"twitter:image","content":"https://beautybrand.uz/products/keune-rush-hour-1.jpg"}],["$","link","13",{"rel":"icon","href":"/icon.png?icon.0ng92n8cgt3s3.png","sizes":"192x192","type":"image/png"}],["$","link","14",{"rel":"apple-touch-icon","href":"/apple-icon.png?apple-icon.129ixg9fh3-n3.png","sizes":"180x180","type":"image/png"}],["$","$L2e","15",{}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@2f","v":null,"s":"$9"}},"a":"$@30","u":"$@31","b":"-zIiNN8AiuPT4nK-ogmwm"}
+32:I[55730,["$d","$e","$f","$10","$11","$12","$13","$14"],"SimilarProducts"]
+33:I[13619,["$d","$e","$f","$10","$11","$12","$13","$14"],"ProductReviews"]
+34:I[55730,["$d","$e","$f","$10","$11","$12","$13","$14"],"RecentlyViewed"]
+35:I[97367,["$4"],"OutletBoundary"]
+1b:["$","h2",null,{"id":"details-title","className":"text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-cocoa","children":"О товаре"}]
+1c:["$","ul",null,{"className":"mt-3 space-y-1.5 text-[0.88rem]","children":[["$","li","Ускоряет сушку феном — экономит время по утрам",{"className":"flex gap-2.5 leading-snug","children":[["$","span",null,{"aria-hidden":true,"className":"mt-[0.45em] size-1.5 shrink-0 rotate-45 bg-gold"}],["$","span",null,{"children":"Ускоряет сушку феном — экономит время по утрам"}]]}],["$","li","Термозащита до 230 °C",{"className":"flex gap-2.5 leading-snug","children":[["$","span",null,{"aria-hidden":true,"className":"mt-[0.45em] size-1.5 shrink-0 rotate-45 bg-gold"}],["$","span",null,{"children":"Термозащита до 230 °C"}]]}],["$","li","Разглаживает и облегчает укладку",{"className":"flex gap-2.5 leading-snug","children":[["$","span",null,{"aria-hidden":true,"className":"mt-[0.45em] size-1.5 shrink-0 rotate-45 bg-gold"}],["$","span",null,{"children":"Разглаживает и облегчает укладку"}]]}],["$","li","Нидерландский профессиональный бренд Keune",{"className":"flex gap-2.5 leading-snug","children":[["$","span",null,{"aria-hidden":true,"className":"mt-[0.45em] size-1.5 shrink-0 rotate-45 bg-gold"}],["$","span",null,{"children":"Нидерландский профессиональный бренд Keune"}]]}]]}]
+1d:["$","p",null,{"className":"mt-4 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-cocoa","children":"Как использовать"}]
+1e:["$","p",null,{"className":"mt-1 text-[0.88rem] leading-snug","children":[["$","span","0",{"className":"block not-first:mt-[0.35em]","children":"Распылите на влажные волосы, расчешите и сушите феном."}]]}]
+1f:["$","p",null,{"className":"mt-3 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-cocoa","children":"Кому подойдёт"}]
+20:["$","p",null,{"className":"mt-1 text-[0.88rem] leading-snug","children":[["$","span","0",{"className":"block not-first:mt-[0.35em]","children":"Для всех типов волос, особенно для длинных и густых."}]]}]
+21:["$","$L32",null,{"slug":"keune-rush-hour","lang":"ru"}]
+22:["$","$L33",null,{"slug":"keune-rush-hour","productName":"Keune Rush Hour 2-in-1 Spray","lang":"ru"}]
+23:["$","$L34",null,{"lang":"ru","except":"keune-rush-hour"}]
+24:["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Keune Rush Hour 2-in-1 Spray\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Keune\"},\"image\":[\"https://beautybrand.uz/products/keune-rush-hour-1.jpg\",\"https://beautybrand.uz/products/keune-rush-hour-2.jpg\"],\"description\":\"Ускоряет сушку феном и защищает волосы от температуры до 230 °C.\",\"offers\":{\"@type\":\"Offer\",\"price\":245000,\"priceCurrency\":\"UZS\",\"availability\":\"https://schema.org/InStock\",\"url\":\"https://beautybrand.uz/ru/p/keune-rush-hour\"}}"}}]
+25:["$","script","script-0",{"src":"/_next/static/chunks/23-wphq8kv7mc.js","async":true}]
+26:["$","script","script-1",{"src":"/_next/static/chunks/29oyvnk_0xhq6.js","async":true}]
+27:["$","$L35",null,{"children":["$","$2d",null,{"name":"Next.MetadataOutlet","children":"$@36"}]}]
+31:true
+9:300
+36:null
+9:C
+30:0
+b:"$undefined"
+7:"$undefined"
+2f:"$undefined"
+28:"$undefined"

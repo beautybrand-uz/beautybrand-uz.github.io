@@ -1,0 +1,36 @@
+3:"$Sreact.fragment"
+4:"/_next/static/chunks/1ua2kfq9s-me6.js"
+5:I[39756,["$4"],"default"]
+6:I[37457,["$4"],"default"]
+b:"/_next/static/chunks/43-xdifp4u89s.js"
+c:"/_next/static/chunks/1dejh3jgy-daz.js"
+d:"/_next/static/chunks/3gvboexeqtu0a.js"
+e:"/_next/static/chunks/0s5vhx_gd5n4i.js"
+f:"/_next/static/chunks/1-7k7qqork1hk.js"
+10:"/_next/static/chunks/21bb11flqpbwj.js"
+11:"/_next/static/chunks/2mek2dj43_ntk.js"
+12:I[69764,["$b","$c","$d","$e","$f","$10","$11"],"FaqList"]
+13:I[69764,["$b","$c","$d","$e","$f","$10","$11"],"FaqHelp"]
+14:I[69764,["$b","$c","$d","$e","$f","$10","$11"],"OrderPath"]
+16:I[97367,["$4"],"OutletBoundary"]
+17:"$Sreact.suspense"
+1a:"ViewportBoundary"
+1b:I[97367,["$4"],"$1a"]
+1c:"MetadataBoundary"
+1d:I[97367,["$4"],"$1c"]
+1e:I[27201,["$4"],"IconMark"]
+8:X
+8:C
+9:X
+15:T7f5,{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Bu aniq originalmi?","acceptedAnswer":{"@type":"Answer","text":"Ha, biz faqat original kosmetika sotamiz. Ikki do‘kondan istalganiga kelib, mahsulotni xariddan oldin ko‘rishingiz mumkin."}},{"@type":"Question","name":"Qanday buyurtma beriladi?","acceptedAnswer":{"@type":"Answer","text":"Mahsulotlarni savatga qo‘shing, ism va telefonni yozing. Telegramda menejer @beautybrandcosmetics bilan chat tayyor buyurtma matni bilan ochiladi, faqat «Yuborish»ni bosasiz."}},{"@type":"Question","name":"Yetkazib berish qanday ishlaydi?","acceptedAnswer":{"@type":"Answer","text":"Toshkent bo‘ylab yetkazib beramiz. Savatda yetkazib berishni tanlab, manzilni yozing. Narxi va vaqtini menejer buyurtmani tasdiqlaganda aytadi."}},{"@type":"Question","name":"Buyurtmani o‘zim qayerdan olib ketaman?","acceptedAnswer":{"@type":"Answer","text":"Ts5, Sharof Rashidov shoh ko‘chasi, 60, har kuni 10:00–20:00; Ts1, Buyuk Ipak Yo‘li ko‘chasi, 26, har kuni 10:00–22:00. Do‘konni savatda tanlash mumkin."}},{"@type":"Question","name":"Qanday to‘lanadi?","acceptedAnswer":{"@type":"Answer","text":"To‘lov usulini menejer Telegramda buyurtma bilan birga tasdiqlaydi."}},{"@type":"Question","name":"Mahsulotni almashtirish yoki qaytarish mumkinmi?","acceptedAnswer":{"@type":"Answer","text":"Buyurtmadan keyin sayt QR-kodli chek beradi. Uni saqlab qo‘ying: chek bo‘yicha menejer buyurtmani topadi va almashtirish hamda qaytarish shartlarini aytadi."}},{"@type":"Question","name":"Qaysi tus yoki vositani tanlashni bilmayman","acceptedAnswer":{"@type":"Answer","text":"Telegramda menejerga nima qidirayotganingizni va byudjetni yozing. Yoki do‘konga kelib, tuslarni jonli ko‘ring."}},{"@type":"Question","name":"Kerakli mahsulot saytda yo‘q","acceptedAnswer":{"@type":"Answer","text":"Saytda butun assortiment emas. Telegramda menejerdan so‘rang va @beauty_branduz kanalini kuzating: yangiliklar avval o‘sha yerda chiqadi."}}]}a:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","div",null,{"className":"shell pt-8 sm:pt-12","children":[["$","h1",null,{"className":"font-display text-3xl font-medium sm:text-4xl","children":"Savol-javob"}],["$","p",null,{"className":"mt-2 max-w-[56ch] text-cocoa","children":[["$","span","0",{"className":"block not-first:mt-[0.35em]","children":"Buyurtma, Toshkent bo‘ylab yetkazib berish, olib ketish, almashtirish va qaytarish."}]]}],["$","div",null,{"className":"mt-8 grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-9 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] xl:gap-14","children":[["$","$L12",null,{"lang":"uz"}],["$","div",null,{"className":"flex flex-col gap-4","children":[["$","$L13",null,{"lang":"uz"}],["$","$L14",null,{"lang":"uz"}]]}]]}],["$","script",null,{"type":"application/ld+json","dangerouslySetInnerHTML":{"__html":"$15"}}]]}],[["$","script","script-0",{"src":"/_next/static/chunks/2mek2dj43_ntk.js","async":true}]],["$","$L16",null,{"children":["$","$17",null,{"name":"Next.MetadataOutlet","children":"$@18"}]}]]}],"p":"$@19","v":null,"s":"$9"}}]]
+2:[["children",{"s":"faq","h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L5",null,{"parallelRouterKey":"children","template":["$","$L6",null,{}]}]]}],"p":"$@7","v":"$8","s":"$9"},"c":"$Qa"}]]
+1:[["children",{"s":{"n":"lang","t":"d","k":"uz","s":["admin","og","sitemap.xml"]},"h":48,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1b",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","meta","2",{"name":"theme-color","content":"#f9f7f0"}]]}],["$","$L1d",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$17",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Savol-javob — BeautyBrand Uz"}],["$","meta","1",{"name":"description","content":"Buyurtma, Toshkent bo‘ylab yetkazib berish, olib ketish, almashtirish va qaytarish."}],["$","link","2",{"rel":"manifest","href":"/manifest.webmanifest"}],["$","link","3",{"rel":"canonical","href":"https://beautybrand.uz/uz/faq/"}],["$","link","4",{"rel":"alternate","hrefLang":"ru","href":"https://beautybrand.uz/ru/faq/"}],["$","link","5",{"rel":"alternate","hrefLang":"uz","href":"https://beautybrand.uz/uz/faq/"}],["$","meta","6",{"property":"og:title","content":"Savol-javob — BeautyBrand Uz"}],["$","meta","7",{"property":"og:description","content":"Buyurtma, Toshkent bo‘ylab yetkazib berish, olib ketish, almashtirish va qaytarish."}],["$","meta","8",{"property":"og:site_name","content":"BeautyBrand Uz"}],["$","meta","9",{"property":"og:locale","content":"uz_UZ"}],["$","meta","10",{"property":"og:image","content":"https://beautybrand.uz/og/uz.jpg"}],["$","meta","11",{"property":"og:image:width","content":"1200"}],["$","meta","12",{"property":"og:image:height","content":"630"}],["$","meta","13",{"property":"og:image:alt","content":"BeautyBrand Uz — Toshkentda original kosmetika"}],["$","meta","14",{"property":"og:type","content":"website"}],["$","meta","15",{"name":"twitter:card","content":"summary_large_image"}],["$","meta","16",{"name":"twitter:title","content":"Savol-javob — BeautyBrand Uz"}],["$","meta","17",{"name":"twitter:description","content":"Buyurtma, Toshkent bo‘ylab yetkazib berish, olib ketish, almashtirish va qaytarish."}],["$","meta","18",{"name":"twitter:image","content":"https://beautybrand.uz/og/uz.jpg"}],["$","meta","19",{"name":"twitter:image:alt","content":"BeautyBrand Uz — Toshkentda original kosmetika"}],["$","meta","20",{"name":"twitter:image:width","content":"1200"}],["$","meta","21",{"name":"twitter:image:height","content":"630"}],["$","link","22",{"rel":"icon","href":"/icon.png?icon.0ng92n8cgt3s3.png","sizes":"192x192","type":"image/png"}],["$","link","23",{"rel":"apple-touch-icon","href":"/apple-icon.png?apple-icon.129ixg9fh3-n3.png","sizes":"180x180","type":"image/png"}],["$","$L1e","24",{}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@1f","v":null,"s":"$9"}},"a":"$@20","u":"$@21","b":"-zIiNN8AiuPT4nK-ogmwm"}
+18:null
+21:true
+9:300
+9:C
+20:0
+7:"$undefined"
+1f:"$undefined"
+19:"$undefined"

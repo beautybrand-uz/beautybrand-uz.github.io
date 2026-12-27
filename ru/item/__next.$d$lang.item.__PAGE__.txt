@@ -1,0 +1,35 @@
+3:"$Sreact.fragment"
+4:"/_next/static/chunks/1ua2kfq9s-me6.js"
+5:I[39756,["$4"],"default"]
+6:I[37457,["$4"],"default"]
+b:"$Sreact.suspense"
+c:"/_next/static/chunks/43-xdifp4u89s.js"
+d:"/_next/static/chunks/1dejh3jgy-daz.js"
+e:"/_next/static/chunks/3gvboexeqtu0a.js"
+f:"/_next/static/chunks/0s5vhx_gd5n4i.js"
+10:"/_next/static/chunks/1-7k7qqork1hk.js"
+11:"/_next/static/chunks/21bb11flqpbwj.js"
+12:"/_next/static/chunks/17qx5-n07w38q.js"
+13:"/_next/static/chunks/29oyvnk_0xhq6.js"
+14:I[64867,["$c","$d","$e","$f","$10","$11","$12","$13"],"ItemView"]
+15:I[97367,["$4"],"OutletBoundary"]
+18:"ViewportBoundary"
+19:I[97367,["$4"],"$18"]
+1a:"MetadataBoundary"
+1b:I[97367,["$4"],"$1a"]
+1c:I[27201,["$4"],"IconMark"]
+8:X
+8:C
+9:X
+a:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$b",null,{"fallback":["$","div",null,{"className":"shell min-h-[60vh] pt-10","aria-busy":"true"}],"children":["$","$L14",null,{"lang":"ru"}]}],[["$","script","script-0",{"src":"/_next/static/chunks/17qx5-n07w38q.js","async":true}],["$","script","script-1",{"src":"/_next/static/chunks/29oyvnk_0xhq6.js","async":true}]],["$","$L15",null,{"children":["$","$b",null,{"name":"Next.MetadataOutlet","children":"$@16"}]}]]}],"p":"$@17","v":null,"s":"$9"}}]]
+2:[["children",{"s":"item","h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L5",null,{"parallelRouterKey":"children","template":["$","$L6",null,{}]}]]}],"p":"$@7","v":"$8","s":"$9"},"c":"$Qa"}]]
+1:[["children",{"s":{"n":"lang","t":"d","k":"ru","s":["admin","og","sitemap.xml"]},"h":48,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L19",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","meta","2",{"name":"theme-color","content":"#f9f7f0"}]]}],["$","$L1b",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$b",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"BeautyBrand Uz — оригинальная косметика в Ташкенте"}],["$","meta","1",{"name":"description","content":"Брендовая косметика со всего мира: Dior, Tom Ford, Charlotte Tilbury, Kérastase и другие. Только оригинал, всё в наличии. Заказ в Telegram."}],["$","link","2",{"rel":"manifest","href":"/manifest.webmanifest"}],["$","link","3",{"rel":"canonical","href":"https://beautybrand.uz/ru/"}],["$","link","4",{"rel":"alternate","hrefLang":"ru","href":"https://beautybrand.uz/ru/"}],["$","link","5",{"rel":"alternate","hrefLang":"uz","href":"https://beautybrand.uz/uz/"}],["$","meta","6",{"property":"og:title","content":"BeautyBrand Uz — оригинальная косметика в Ташкенте"}],["$","meta","7",{"property":"og:description","content":"Брендовая косметика со всего мира: Dior, Tom Ford, Charlotte Tilbury, Kérastase и другие. Только оригинал, всё в наличии. Заказ в Telegram."}],["$","meta","8",{"property":"og:site_name","content":"BeautyBrand Uz"}],["$","meta","9",{"property":"og:locale","content":"ru_RU"}],["$","meta","10",{"property":"og:image","content":"https://beautybrand.uz/og/ru.jpg"}],["$","meta","11",{"property":"og:image:width","content":"1200"}],["$","meta","12",{"property":"og:image:height","content":"630"}],["$","meta","13",{"property":"og:image:alt","content":"BeautyBrand Uz — оригинальная косметика в Ташкенте"}],["$","meta","14",{"property":"og:type","content":"website"}],["$","meta","15",{"name":"twitter:card","content":"summary_large_image"}],["$","meta","16",{"name":"twitter:title","content":"BeautyBrand Uz — оригинальная косметика в Ташкенте"}],["$","meta","17",{"name":"twitter:description","content":"Брендовая косметика со всего мира: Dior, Tom Ford, Charlotte Tilbury, Kérastase и другие. Только оригинал, всё в наличии. Заказ в Telegram."}],["$","meta","18",{"name":"twitter:image","content":"https://beautybrand.uz/og/ru.jpg"}],["$","meta","19",{"name":"twitter:image:alt","content":"BeautyBrand Uz — оригинальная косметика в Ташкенте"}],["$","meta","20",{"name":"twitter:image:width","content":"1200"}],["$","meta","21",{"name":"twitter:image:height","content":"630"}],["$","link","22",{"rel":"icon","href":"/icon.png?icon.0ng92n8cgt3s3.png","sizes":"192x192","type":"image/png"}],["$","link","23",{"rel":"apple-touch-icon","href":"/apple-icon.png?apple-icon.129ixg9fh3-n3.png","sizes":"180x180","type":"image/png"}],["$","$L1c","24",{}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@1d","v":null,"s":"$9"}},"a":"$@1e","u":"$@1f","b":"-zIiNN8AiuPT4nK-ogmwm"}
+16:null
+1f:true
+9:300
+9:C
+1e:0
+7:"$undefined"
+1d:"$undefined"
+17:"$undefined"
