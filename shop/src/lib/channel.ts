@@ -23,6 +23,8 @@ type Row = {
   x?: Pair;
   /** главный цвет фото — часть имени файла */
   i: string;
+  /** 1 — чистого фото нет, вместо него карточка с названием */
+  k?: 1;
 };
 export type ChannelFile = { t: Record<string, Pair>; f: Record<string, Pair>; p: Row[] };
 
@@ -48,6 +50,7 @@ export function readChannel(file: ChannelFile): ProductWithImages[] {
       images: [`${BASE}/products/c/${r.s}-${r.i}.webp`],
       video: undefined,
       dynamic: true,
+      noPhoto: r.k ? true : undefined,
     };
   });
 }

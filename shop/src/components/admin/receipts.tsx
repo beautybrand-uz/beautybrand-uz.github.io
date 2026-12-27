@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ReceiptPaper } from "@/components/receipt-view";
 import { decodeReceipt, receiptUrl, type ReceiptData } from "@/lib/receipt";
 import { Big } from "./analytics";
@@ -43,13 +43,13 @@ export function Receipts({ orders, onPatch }: { orders: Order[]; onPatch: (id: n
   const [scan, setScan] = useState(false);
   const cardRef = useRef<HTMLElement>(null);
 
-  // пока экран уже 1280 px, бумажный чек стоит под списком — после выбора сразу прокручиваем к нему
+  // пока экран уже 1280 px, карточка чека стоит над списком — после выбора поднимаемся к ней, «К списку» возвращает на ту же строку
   const pick = (id: number) => {
     setSel(id);
     if (matchMedia("(min-width: 1280px)").matches) return;
-    const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    requestAnimationFrame(() => cardRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" }));
+    requestAnimationFrame(() => cardRef.current?.scrollIntoView({ block: "start", behavior: "instant" }));
   };
+  const toList = (id: number) => [...document.querySelectorAll<HTMLElement>(`[data-check="${id}"]`)].find((x) => x.offsetParent)?.scrollIntoView({ block: "center", behavior: "instant" });
 
   const withCode = useMemo(() => orders.filter((o) => o.code), [orders]);
   const { receipt: scanned, code, text } = parseQuery(q);
@@ -77,8 +77,9 @@ export function Receipts({ orders, onPatch }: { orders: Order[]; onPatch: (id: n
   };
 
   return (
-    <>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    // на компьютере чек стоит справа с самого верха страницы: он и кнопки под ним видны без прокрутки
+    <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_23rem] xl:items-start xl:gap-x-5">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3 xl:col-start-1">
         <h1 className="font-display text-3xl font-medium sm:text-4xl">Чеки</h1>
         <button type="button" className="a-btn a-btn-gold" onClick={() => setScan(true)}>
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -88,7 +89,7 @@ export function Receipts({ orders, onPatch }: { orders: Order[]; onPatch: (id: n
         </button>
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4 xl:col-start-1 xl:grid-cols-2 2xl:grid-cols-4">
         {[
           ["Чеков", String(stats.count)],
           ["На сумму", sum(stats.total)],
@@ -102,7 +103,7 @@ export function Receipts({ orders, onPatch }: { orders: Order[]; onPatch: (id: n
         ))}
       </div>
 
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center xl:col-start-1 xl:flex-col xl:items-stretch 2xl:flex-row 2xl:items-center">
         <input
           className="a-input sm:max-w-md"
           type="search"
@@ -130,15 +131,24 @@ export function Receipts({ orders, onPatch }: { orders: Order[]; onPatch: (id: n
         </div>
       </div>
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <div className="min-w-0">
+      <aside ref={cardRef} className={`scroll-mt-24 xl:sticky xl:top-6 xl:col-start-2 xl:row-span-4 xl:row-start-1 xl:mb-0 ${paper || code ? "mb-4" : "max-xl:hidden"}`}>
+        {paper ? (
+          <ReceiptCard key={paper.c} paper={paper} order={current} onPatch={onPatch} onBack={sel != null && current?.id === sel ? () => toList(sel) : undefined} />
+        ) : (
+          <p className="a-panel px-5 py-8 text-center text-sm text-[var(--a-muted)]">
+            {code ? `Чека ${code} нет в базе за последние 90 дней.` : "Выберите чек в списке, найдите по номеру или отсканируйте QR с чека покупателя."}
+          </p>
+        )}
+      </aside>
+
+      <div className="min-w-0 xl:col-start-1">
           {/* телефон: список карточками, без прокрутки вбок */}
           {list.length ? (
             <ul className="a-panel divide-y divide-[var(--a-line)] md:hidden">
               {list.map((o) => {
                 const active = current?.id === o.id;
                 return (
-                  <li key={o.id}>
+                  <li key={o.id} data-check={o.id}>
                     <button
                       type="button"
                       onClick={() => pick(o.id)}
@@ -171,12 +181,13 @@ export function Receipts({ orders, onPatch }: { orders: Order[]; onPatch: (id: n
             </p>
           )}
           <div className="a-panel relative hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[44rem] text-left text-sm">
+            <table className="w-full min-w-[44rem] text-left text-sm xl:min-w-0">
               <thead className="text-xs text-[var(--a-muted)]">
                 <tr className="border-b border-[var(--a-line)]">
                   <th className="px-4 py-3 font-medium">Чек</th>
                   <th className="px-4 py-3 font-medium">Покупатель</th>
-                  <th className="px-4 py-3 font-medium">Получение</th>
+                  {/* на ноутбуке рядом стоит чек, там получение уже написано */}
+                  <th className="px-4 py-3 font-medium xl:max-[1500px]:hidden">Получение</th>
                   <th className="px-4 py-3 text-right font-medium">Сумма</th>
                   <th className="px-4 py-3 font-medium">Обращение</th>
                 </tr>
@@ -185,7 +196,7 @@ export function Receipts({ orders, onPatch }: { orders: Order[]; onPatch: (id: n
                 {list.map((o) => {
                   const active = current?.id === o.id;
                   return (
-                    <tr key={o.id} onClick={() => pick(o.id)} className={`cursor-pointer hover:bg-[var(--a-raised)]/40 ${active ? "bg-[var(--a-raised)]/70" : ""}`}>
+                    <tr key={o.id} data-check={o.id} onClick={() => pick(o.id)} className={`cursor-pointer hover:bg-[var(--a-raised)]/40 ${active ? "bg-[var(--a-raised)]/70" : ""}`}>
                       <td className="px-4 py-2.5">
                         <button type="button" className={`whitespace-nowrap font-mono text-[0.82rem] ${active ? "text-[var(--a-accent)]" : ""}`}>
                           {o.code}
@@ -196,7 +207,7 @@ export function Receipts({ orders, onPatch }: { orders: Order[]; onPatch: (id: n
                         <span className="block whitespace-nowrap">{o.name}</span>
                         <span className="a-num block whitespace-nowrap text-xs text-[var(--a-muted)]">{o.phone}</span>
                       </td>
-                      <td className="max-w-[12rem] truncate px-4 py-2.5 text-[var(--a-muted)]">{methodLabel(o.method)}{o.address ? `, ${o.address}` : ""}</td>
+                      <td className="max-w-[12rem] truncate px-4 py-2.5 text-[var(--a-muted)] xl:max-[1500px]:hidden">{methodLabel(o.method)}{o.address ? `, ${o.address}` : ""}</td>
                       <td className="a-num whitespace-nowrap px-4 py-2.5 text-right">{sum(o.total)}</td>
                       <td className="px-4 py-2.5">
                         {o.after_sale ? (
@@ -221,17 +232,6 @@ export function Receipts({ orders, onPatch }: { orders: Order[]; onPatch: (id: n
               </p>
             ) : null}
           </div>
-        </div>
-
-        <aside ref={cardRef} className="scroll-mt-24 xl:sticky xl:top-6">
-          {paper ? (
-            <ReceiptCard key={paper.c} paper={paper} order={current} onPatch={onPatch} />
-          ) : (
-            <p className="a-panel px-5 py-8 text-center text-sm text-[var(--a-muted)]">
-              {code ? `Чека ${code} нет в базе за последние 90 дней.` : "Выберите чек в списке, найдите по номеру или отсканируйте QR с чека покупателя."}
-            </p>
-          )}
-        </aside>
       </div>
 
       {scan ? (
@@ -244,24 +244,69 @@ export function Receipts({ orders, onPatch }: { orders: Order[]; onPatch: (id: n
           }}
         />
       ) : null}
-    </>
+    </div>
+  );
+}
+
+/** Мельче чек не делаем: на очень низком экране он прокручивается внутри своей рамки */
+const MIN_SCALE = 0.62;
+
+/** Бумажный чек, уменьшенный так, чтобы вместе с блоком под ним (below) помещался в высоту экрана */
+function FitPaper({ below, children }: { below: React.RefObject<HTMLElement | null>; children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const page = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<{ scale: number; h: number; max?: number }>({ scale: 1, h: 0 });
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const b = box.current;
+      const h = page.current?.offsetHeight ?? 0;
+      if (!b || !h) return;
+      if (!matchMedia("(min-width: 1280px)").matches) return setFit({ scale: 1, h });
+      // верх колонки, пока страница не прокручена: и тогда кнопки не уходят за край
+      const column = b.closest("aside")?.parentElement;
+      const top = Math.min(160, Math.max(24, (column?.getBoundingClientRect().top ?? 0) + window.scrollY));
+      const pad = b.offsetHeight - b.clientHeight + 24;
+      const room = window.innerHeight - top - 24 - (below.current?.offsetHeight ?? 0) - 12 - pad;
+      setFit({ h, scale: Math.min(1, Math.max(MIN_SCALE, room / h)), max: Math.max(180, room + pad) });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (page.current) ro.observe(page.current);
+    if (below.current) ro.observe(below.current);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [below]);
+
+  return (
+    <div ref={box} className="a-fit overflow-y-auto rounded-2xl bg-[#e9e4dc] p-3" style={{ maxHeight: fit.max }}>
+      <div style={{ height: fit.h ? fit.h * fit.scale : undefined }}>
+        <div ref={page} className="mx-auto w-full max-w-[21.5rem] origin-top" style={{ transform: fit.scale < 1 ? `scale(${fit.scale})` : undefined }}>
+          {children}
+        </div>
+      </div>
+    </div>
   );
 }
 
 /** Чек + обмен/возврат */
-function ReceiptCard({ paper, order, onPatch }: { paper: ReceiptData; order?: Order; onPatch: (id: number, patch: OrderPatch) => void }) {
+function ReceiptCard({ paper, order, onPatch, onBack }: { paper: ReceiptData; order?: Order; onPatch: (id: number, patch: OrderPatch) => void; onBack?: () => void }) {
   const [note, setNote] = useState(order?.after_sale_note ?? "");
+  const actions = useRef<HTMLDivElement>(null);
   const url = receiptUrl(paper);
   const mark = (after_sale: "exchange" | "refund" | null) => {
     if (!order) return;
     onPatch(order.id, after_sale ? { after_sale, after_sale_note: note.trim() || null, after_sale_at: new Date().toISOString() } : { after_sale: null, after_sale_note: null, after_sale_at: null });
   };
   return (
-    <div className="space-y-3">
-      <div className="rounded-2xl bg-[#e9e4dc] p-4">
+    <div className="grid items-start gap-3 md:grid-cols-[minmax(0,23rem)_minmax(0,1fr)] xl:grid-cols-1">
+      <FitPaper below={actions}>
         <ReceiptPaper r={paper} lang={paper.l} className="a-print !max-w-none text-[0.76rem]" />
-      </div>
-      <div className="a-panel space-y-3 p-4 text-sm">
+      </FitPaper>
+      <div ref={actions} className="a-panel space-y-3 p-4 text-sm">
         {order ? (
           <>
             <p className="flex flex-wrap items-center justify-between gap-2">
@@ -284,7 +329,7 @@ function ReceiptCard({ paper, order, onPatch }: { paper: ReceiptData; order?: Or
             ) : null}
             <label className="block">
               <span className="mb-1.5 block text-xs text-[var(--a-muted)]">Комментарий: что меняем или возвращаем, причина, сумма</span>
-              <textarea className="a-input min-h-20" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Например: поменяли оттенок 01 на 02" />
+              <textarea rows={2} className="a-input min-h-16" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Например: поменяли оттенок 01 на 02" />
             </label>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="a-btn a-btn-gold" onClick={() => mark("exchange")}>
@@ -304,8 +349,13 @@ function ReceiptCard({ paper, order, onPatch }: { paper: ReceiptData; order?: Or
           <p className="text-[var(--a-muted)]">Этого чека нет в базе: заказ мог быть оформлен до подключения базы. Данные выше взяты из самого QR-кода.</p>
         )}
         <div className="-ml-3 flex flex-wrap gap-1">
+          {onBack ? (
+            <button type="button" className="a-btn a-btn-quiet xl:hidden" onClick={onBack}>
+              ↓ К списку
+            </button>
+          ) : null}
           <a className="a-btn a-btn-quiet" href={url} target="_blank" rel="noopener">
-            Открыть чек как у покупателя ↗
+            Чек покупателя ↗
           </a>
           <button type="button" className="a-btn a-btn-quiet" onClick={() => window.print()}>
             Распечатать

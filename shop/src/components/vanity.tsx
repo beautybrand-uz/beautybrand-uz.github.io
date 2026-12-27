@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { everything } from "@/data/totals";
 import { getDict, type Locale } from "@/lib/i18n";
 import { Lines } from "./lines";
@@ -31,20 +31,22 @@ const T = { ru: "Товары на столике", uz: "Stolchadagi mahsulotlar
 /**
  * Первый экран — туалетный столик: стена, на светлой столешнице товары магазина без рамок и карточек.
  * Столешница того же цвета, что страница, поэтому сайт как бы продолжает стол.
+ * children — кружки историй: на телефоне над заголовком, на компьютере справа от текста под ним.
  * На компьютере наводят на предмет — он приподнимается, под ним имя и цена; на телефоне ряд листается пальцем.
  */
-export function Vanity({ lang, brands }: { lang: Locale; brands: number }) {
+export function Vanity({ lang, brands, children }: { lang: Locale; brands: number; children?: ReactNode }) {
   const t = getDict(lang).hero;
   const list = ITEMS.map((i) => ({ ...i, p: everything.find((p) => p.slug === i.slug) })).filter((i) => i.p);
 
   return (
     <section>
       <div className="vanity">
-        <div className="shell">
+        <div className="vanity-head shell">
           <h1 className="vanity-title rise font-display text-balance">{t.title}</h1>
           <p className="rise mt-4 text-[1.05rem] leading-relaxed text-ink/85 lg:mt-5 lg:text-lg" style={{ animationDelay: "90ms" }}>
             <Lines text={t.lead} />
           </p>
+          {children}
         </div>
         <ul className="vanity-row" aria-label={T[lang]}>
           {list.map(({ slug, file, w, h, mm, p }, i) => (

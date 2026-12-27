@@ -71,7 +71,8 @@ export function SettingsAdmin({ api, settings, loading, onChange }: { api: Api; 
     if (bad) return setNote({ text: bad, bad: true });
     setBusy(true);
     setNote(null);
-    const next: Settings = {};
+    // кружки историй меняют в «Историях» — здесь их не теряем
+    const next: Settings = settings.circlesOff?.length ? { circlesOff: settings.circlesOff } : {};
     const ph = phone.trim();
     const mg = manager.trim().replace(/^@/, "");
     if (ph !== PHONE.display) next.phone = ph;

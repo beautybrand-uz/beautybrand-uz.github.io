@@ -53,8 +53,10 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
 
   return (
     <>
-      <Vanity lang={lang} brands={brandCounts.length} />
-      <StoriesRow lang={lang} />
+      <Vanity lang={lang} brands={brandCounts.length}>
+        {/* наборы сюда не берём: в них часто парфюм, для него отдельный сайт */}
+        <StoriesRow lang={lang} fresh={newest(5, ["sets"])} />
+      </Vanity>
 
       <CategorySwatches lang={lang} labels={t.categories} />
       <CategoryPromos lang={lang} />

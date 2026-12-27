@@ -15,6 +15,16 @@ export function newestFirst(all: ProductWithImages[]) {
   return [...all].sort((a, b) => Number(isMore(a.category)) - Number(isMore(b.category)) || (b.post || 1e9) - (a.post || 1e9));
 }
 
+/** Последние косметические товары разных брендов: в наличии, с ценой и настоящим фото. all — уже по порядку новизны */
+export function newestOf(all: ProductWithImages[], n: number, skip: Category[] = []) {
+  const seen = new Set<string>();
+  return all
+    .filter((p) => p.images[0] && !(p.noPhoto && p.images[0].includes("/products/c/")) && !p.soldOut && (p.price > 0 || p.usd))
+    .filter((p) => !isMore(p.category) && !skip.includes(p.category))
+    .filter((p) => !seen.has(p.brand) && seen.add(p.brand))
+    .slice(0, n);
+}
+
 /** Товары витрины: сначала подобранные вручную (порядок палетки), затем новые */
 export function showcaseList(all: ProductWithImages[], zone: Zone) {
   const at = (p: ProductWithImages) => ORDER.get(p.slug) ?? 999;

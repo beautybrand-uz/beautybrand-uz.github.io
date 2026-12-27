@@ -136,7 +136,7 @@ function Login({ onDone, demo }: { onDone: (s: Session, name: string) => void; d
         setError("У этого аккаунта нет доступа к админке. Добавьте его в таблицу admins (см. supabase/admin.sql).");
       } else onDone(s, (await myName(s.access_token)) ?? who?.name ?? "");
     } catch (err) {
-      setError(err instanceof Error && err.message === "wrong" ? "Неверный логин или пароль." : "Не удалось подключиться к базе. Проверьте интернет и попробуйте ещё раз.");
+      setError(err instanceof Error && err.message === "wrong" ? "Неверный логин или пароль." : "База не отвечает. Проверьте интернет. Если он работает, база уснула: зайдите на supabase.com, откройте проект и нажмите «Restore project».");
     } finally {
       setBusy(false);
     }
@@ -535,7 +535,7 @@ function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: (
           ) : tab === "archive" ? (
             <Archive api={api} items={goods.archive} onChange={changed} onBack={() => go("products")} />
           ) : tab === "stories" ? (
-            <StoriesAdmin api={api} stories={stories} onChange={changed} />
+            <StoriesAdmin api={api} stories={stories} settings={settings} onChange={changed} />
           ) : tab === "news" ? (
             <NewsAdmin api={api} news={news} onChange={changed} />
           ) : tab === "settings" ? (

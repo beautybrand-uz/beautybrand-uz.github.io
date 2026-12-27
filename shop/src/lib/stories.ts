@@ -9,7 +9,7 @@ import { useStories, type StoryRow } from "./site-data";
  * обычные истории живут 24 или 48 часов, «Актуальное» не исчезает. Просмотренные слайды помнит браузер.
  */
 export type Slide = { kind: "img" | "video" | "text"; src?: string; poster?: string; text?: string; href?: string; cta?: string };
-export type Story = { id: string; title: string; cover?: string; at?: string; highlight?: boolean; slides: Slide[] };
+export type Story = { id: string; title: string; cover?: string; /** готовый кружок без фото: значок и цвет */ icon?: string; tone?: string; at?: string; highlight?: boolean; slides: Slide[] };
 
 /** Ссылка из админки: «/catalog» — страница сайта на языке покупателя, https:// — чужой сайт */
 export function siteHref(href: string, lang: Locale) {

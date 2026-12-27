@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Locale } from "@/lib/i18n";
+import { StoryCover } from "./story-cover";
 import { ago, firstUnseen, markSeen, seenNow, slideKey, type Slide, type Story } from "@/lib/stories";
 
 /**
@@ -263,7 +264,7 @@ export function StoryViewer({ stories, start, onClose, preview = false, lang = "
 
               {/* затемнение сверху и снизу, чтобы читались полоски и подписи */}
               <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/55 to-transparent" />
-              <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
+              <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-black/85 via-black/50 to-transparent" />
 
               {/* полоски слайдов и шапка */}
               <div className="absolute inset-x-0 top-0 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
@@ -411,7 +412,9 @@ function SlideView({ slide, muted, videoRef, onReady, onEnded }: { slide: Slide;
 function Avatar({ story }: { story: Story }) {
   return (
     <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-[linear-gradient(135deg,#e9cf8f,#9a7438)] ring-1 ring-white/40">
-      {story.cover ? (
+      {story.icon ? (
+        <StoryCover story={story} />
+      ) : story.cover ? (
         // eslint-disable-next-line @next/next/no-img-element -- обложка истории
         <img src={story.cover} alt="" className="size-full object-cover" />
       ) : (

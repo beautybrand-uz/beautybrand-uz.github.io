@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { StoryRow, StorySlide } from "@/lib/site-data";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { readyStories, readyTexts, type ReadyId, type ReadyText } from "@/lib/ready-stories";
+import { newestFirst, newestOf } from "@/lib/showcase";
+import { siteOf, type Settings, type StoryRow, type StorySlide } from "@/lib/site-data";
 import { coverOf, rowToStory, type Slide, type Story } from "@/lib/stories";
+import { StoryCover } from "@/components/story-cover";
 import { StoryViewer } from "@/components/story-viewer";
 import { errorText, plural, storyFiles, type Api } from "./data";
+import { GoodsContext } from "./goods";
 import { compressImage, videoPoster } from "./image";
 import { LinkField, okLink } from "./link-field";
 import { StaffBadge } from "./staff";
@@ -75,7 +79,8 @@ export async function cleanupStories(api: Api, rows: StoryRow[]): Promise<StoryR
   return rest;
 }
 
-export function StoriesAdmin({ api, stories, onChange }: { api: Api; stories: StoryRow[]; onChange: () => void }) {
+export function StoriesAdmin({ api, stories, settings, onChange }: { api: Api; stories: StoryRow[]; settings: Settings; onChange: () => void }) {
+  const goods = useContext(GoodsContext);
   const [edit, setEdit] = useState<Draft | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -137,6 +142,14 @@ export function StoriesAdmin({ api, stories, onChange }: { api: Api; stories: St
     const cover = from?.cover ? slides.find((s) => pictureOf(s) === from.cover)?.key : undefined;
     setEdit({ kind: "highlight", title: "", title_uz: "", slides, href: from?.href ?? "", cta: from?.cta ?? "", cta_uz: from?.cta_uz ?? "", hours: 24, canKeep: false, expires_at: null, cover });
   };
+  // свой кружок вместо готового: то же название — на сайте он встанет на место готового
+  const replaceReady = (r: ReadyText) => {
+    top();
+    const slides = r.slides.map((s): DSlide => ({ key: key(), kind: "text", text: s.text.ru, text_uz: s.text.uz }));
+    setEdit({ kind: "highlight", title: r.title.ru, title_uz: r.title.uz, slides, href: r.href ?? "", cta: r.href ? (r.cta?.ru ?? "") : "", cta_uz: r.href ? (r.cta?.uz ?? "") : "", hours: 24, canKeep: false, expires_at: null });
+  };
+  const off = settings.circlesOff ?? [];
+  const toggleReady = (id: ReadyId) => void act(id, () => api.saveSettings({ ...settings, circlesOff: off.includes(id) ? off.filter((x) => x !== id) : [...off, id] }));
   // добавить слайды истории в конец существующего актуального
   const append = (r: StoryRow, h: StoryRow) => {
     if (h.slides.length + r.slides.length > MAX_SLIDES) {
@@ -288,6 +301,60 @@ export function StoriesAdmin({ api, stories, onChange }: { api: Api; stories: St
     </li>
   );
 
+  // готовые кружки: так же, как на сайте, но с товарами из админки
+  const withPhoto = goods.filter((p) => p.images[0] && !p.hidden && !p.soldOut);
+  const chosen = (settings.arrivals ?? []).flatMap((s) => withPhoto.find((p) => p.slug === s) ?? []);
+  const samples = readyStories("ru", {
+    stores: siteOf(settings).stores,
+    fresh: chosen.length ? chosen : newestOf(newestFirst(withPhoto), 5, ["sets"]),
+    sale: withPhoto.filter((p) => p.oldPrice || p.variants?.some((v) => v.old)).slice(0, 10),
+  });
+  const ownTitles = new Set(groups.highlights.filter((h) => h.published).map((h) => h.title.trim().toLowerCase()));
+  const ready = (r: ReadyText) => {
+    const sample = samples.find((s) => s.id === `ready-${r.id}`);
+    const replaced = ownTitles.has(r.title.ru.toLowerCase());
+    const hidden = off.includes(r.id);
+    const on = !!sample && !replaced && !hidden;
+    return (
+      <li key={r.id} className={`flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 sm:px-5 ${on ? "" : "opacity-75"}`}>
+        {sample ? (
+          <button type="button" onClick={() => setView(sample)} aria-label={`Посмотреть «${r.title.ru}»`} className="size-14 shrink-0 rounded-full">
+            <StoryCover story={sample} />
+          </button>
+        ) : (
+          <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-full bg-[var(--a-raised)] text-lg text-[var(--a-muted)]">
+            %
+          </span>
+        )}
+        <div className="min-w-0 flex-1 basis-48">
+          <p className="truncate font-medium">{r.title.ru}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--a-muted)]">
+            {replaced ? (
+              <span className="a-chip !px-0 text-[var(--a-blue)]">вместо него ваш кружок</span>
+            ) : hidden ? (
+              <span className="a-chip !px-0 text-[var(--a-muted)]">убран</span>
+            ) : sample ? (
+              <span className="a-chip !px-0 text-[var(--a-green)]">на сайте</span>
+            ) : (
+              <span className="a-chip !px-0 text-[var(--a-muted)]">скидок пока нет</span>
+            )}
+            {r.about}
+          </p>
+        </div>
+        {replaced ? null : (
+          <div className="flex w-full flex-wrap gap-1.5 sm:w-auto">
+            <button type="button" className="a-btn a-btn-line" disabled={!!busy} onClick={() => toggleReady(r.id)}>
+              {hidden ? "Вернуть на сайт" : "Убрать с сайта"}
+            </button>
+            <button type="button" className="a-btn a-btn-line" onClick={() => replaceReady(r)}>
+              Сделать свой
+            </button>
+          </div>
+        )}
+      </li>
+    );
+  };
+
   return (
     <>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
@@ -304,7 +371,7 @@ export function StoriesAdmin({ api, stories, onChange }: { api: Api; stories: St
         ) : null}
       </div>
       <p className="a-panel mb-5 px-4 py-3 text-sm text-[var(--a-muted)]">
-        Кружки на главной под первым экраном, как в Instagram. Пока историй нет, этого ряда на сайте тоже нет. <b className="font-medium text-[var(--a-text)]">История</b>: фото или видео прямо с телефона, на сайте 24 или 48
+        Кружки на первом экране главной, как в Instagram: на телефоне самым верхом, на компьютере рядом с заголовком. Ваши истории стоят первыми. <b className="font-medium text-[var(--a-text)]">История</b>: фото или видео прямо с телефона, на сайте 24 или 48
         часов, потом исчезает сама. <b className="font-medium text-[var(--a-text)]">Актуальное</b>: постоянные кружки («Отзывы», «Доставка», «Акции»), они не исчезают, пока вы их
         не уберёте. Любую историю можно сохранить в актуальное кнопкой «В актуальное».
       </p>
@@ -353,6 +420,9 @@ export function StoriesAdmin({ api, stories, onChange }: { api: Api; stories: St
           <ul className="a-panel divide-y divide-[var(--a-line)]">{groups.rest.map(story)}</ul>
         </>
       ) : null}
+
+      <h2 className="mb-2 mt-6 text-sm font-semibold text-[var(--a-muted)]">Готовые кружки: стоят в конце ряда</h2>
+      <ul className="a-panel divide-y divide-[var(--a-line)]">{readyTexts(siteOf(settings).stores).map(ready)}</ul>
 
       {view ? <StoryViewer stories={[view]} start={0} preview onClose={() => setView(null)} /> : null}
     </>

@@ -54,6 +54,8 @@ export type Settings = {
   stores?: Record<string, { hours?: [string, string]; address?: Partial<Record<Locale, string>> }>;
   /** «Новинки недели» на главной: адреса товаров по порядку */
   arrivals?: string[];
+  /** готовые кружки историй (lib/ready-stories), убранные с сайта */
+  circlesOff?: string[];
   updated_by?: string | null;
   updated_at?: string | null;
 };
@@ -138,7 +140,7 @@ export function useStories(): StoryRow[] {
   return useMemo(() => stories.filter(alive), [stories]);
 }
 
-export type Site = { phone: { display: string; tel: string }; manager: string; managers: string[]; stores: Store[]; ribbon?: Partial<Record<Locale, string[]>>; arrivals: string[] };
+export type Site = { phone: { display: string; tel: string }; manager: string; managers: string[]; stores: Store[]; ribbon?: Partial<Record<Locale, string[]>>; arrivals: string[]; circlesOff: string[] };
 
 /** Контакты сайта: из админки, а чего там нет — из кода */
 export function siteOf(s: Settings): Site {
@@ -154,6 +156,7 @@ export function siteOf(s: Settings): Site {
     }),
     ribbon: s.ribbon,
     arrivals: s.arrivals ?? [],
+    circlesOff: s.circlesOff ?? [],
   };
 }
 

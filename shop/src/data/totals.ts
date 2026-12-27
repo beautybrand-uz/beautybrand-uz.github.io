@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CATEGORIES, MORE_CATEGORIES, products, type Category, type ProductWithImages } from "./products";
 import { readChannel, type ChannelFile } from "@/lib/channel";
-import { newestFirst } from "@/lib/showcase";
+import { newestFirst, newestOf } from "@/lib/showcase";
 
 /**
  * Весь каталог на сервере, во время сборки: сколько товаров в разделах, какие бренды, первые карточки.
@@ -34,11 +34,5 @@ export function catalogStart(size: number, category?: Category): CatalogStart {
   };
 }
 
-/** Последние товары разных брендов с ценой — для «Новинок недели» */
-export function newest(n: number) {
-  const seen = new Set<string>();
-  return everything
-    .filter((p) => p.images[0] && (p.price > 0 || p.usd) && !(MORE_CATEGORIES as Category[]).includes(p.category))
-    .filter((p) => !seen.has(p.brand) && seen.add(p.brand))
-    .slice(0, n);
-}
+/** Последние товары разных брендов с ценой — для «Новинок недели» и кружка «Новинки» */
+export const newest = (n: number, skip?: Category[]) => newestOf(everything, n, skip);

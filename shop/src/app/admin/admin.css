@@ -238,17 +238,29 @@
 
 /* печать чека из раздела «Чеки»: на бумаге только сам чек */
 @media print {
-  .admin * {
-    visibility: hidden !important;
+  /* на бумагу идёт только чек: всё остальное убираем совсем, иначе невидимый список займёт десятки листов */
+  .admin:has(.a-print) *:not(:has(.a-print)):not(.a-print):not(.a-print *) {
+    display: none !important;
   }
-  .admin .a-print,
-  .admin .a-print * {
-    visibility: visible !important;
+  .admin:has(.a-print),
+  .admin :has(.a-print):not(.a-print *) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
   }
   .admin .a-print {
-    position: fixed !important;
-    left: 0;
-    top: 0;
+    width: 20rem !important;
     box-shadow: none !important;
+    break-inside: avoid;
   }
 }

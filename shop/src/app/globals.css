@@ -357,6 +357,12 @@ body {
     linear-gradient(to top, rgba(126, 47, 68, 0.2), transparent 38%),
     linear-gradient(250deg, #ecc7b8, var(--wall) 52%, #d39c8e);
 }
+/* заголовок, текст и кружки историй: на телефоне кружки сверху, на компьютере — справа от текста */
+.vanity-head { display: grid; grid-template-columns: minmax(0, 1fr); }
+.vanity-stories { order: -1; min-width: 0; margin-bottom: 1.5rem; }
+.vanity-stories ul { scrollbar-width: none; }
+.vanity-stories ul::-webkit-scrollbar { display: none; }
+.vanity:has(.vanity-stories) { padding-top: 1.1rem; }
 .vanity-title {
   font-size: clamp(2.5rem, 10.4vw, 4rem);
   line-height: 1.02;
@@ -411,7 +417,12 @@ body {
   text-align: center;
 }
 @media (min-width: 1024px) {
-  .vanity { --tag: 7.9rem; --u: min(calc((var(--shell-w) - 2 * var(--gutter)) / 722), calc((100svh - 29rem) / 190)); }
+  .vanity { --tag: 7.9rem; --u: min(calc((var(--shell-w) - 2 * var(--gutter)) / 722), calc((100svh - 31rem) / 190)); }
+  .vanity:has(.vanity-stories) { padding-top: clamp(1.75rem, 3.4vw, 3rem); }
+  .vanity-head { grid-template-columns: max-content minmax(0, 1fr); column-gap: 3rem; align-items: center; }
+  .vanity-title { grid-column: 1 / -1; }
+  .vanity-head > p { max-width: 32rem; }
+  .vanity-stories { order: 0; margin: 1.1rem 0 0; }
   .vanity-title { font-size: calc(var(--shell-w) * 0.0525); white-space: nowrap; }
   .vanity-row {
     justify-content: space-between;
