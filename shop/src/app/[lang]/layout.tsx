@@ -27,7 +27,14 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
     title: { default: t.meta.title, template: "%s — BeautyBrand Uz" },
     description: t.meta.description,
     alternates: { canonical: `/${lang}`, languages: { ru: "/ru", uz: "/uz" } },
-    openGraph: { siteName: "BeautyBrand Uz", locale: lang === "ru" ? "ru_RU" : "uz_UZ", type: "website" },
+    // обложка ссылки в Telegram и соцсетях — src/lib/og.tsx
+    openGraph: {
+      siteName: "BeautyBrand Uz",
+      locale: lang === "ru" ? "ru_RU" : "uz_UZ",
+      type: "website",
+      images: [{ url: `${SITE_URL}/og/${lang}.jpg`, width: 1200, height: 630, alt: t.meta.title }],
+    },
+    twitter: { card: "summary_large_image" },
   };
 }
 
