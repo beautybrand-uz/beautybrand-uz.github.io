@@ -8,7 +8,7 @@ import { MORE_CATEGORIES } from "@/data/products";
 import { brandCounts, countOf, usedCategories } from "@/data/totals";
 import { SocialLinks } from "./social";
 import { getDict, type Locale } from "@/lib/i18n";
-import { PHONE, STORES, TELEGRAM, telegramLink } from "@/lib/site";
+import { MARI, PHONE, STORES, TELEGRAM, telegramLink } from "@/lib/site";
 import { Lines } from "./lines";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -146,6 +146,11 @@ export function Footer({ lang }: { lang: Locale }) {
                 </Link>
               </li>
             ))}
+            <li>
+              <a href={lang === "uz" ? `${MARI.site}uz/` : MARI.site} target="_blank" rel="noopener" className="hover:text-paper">
+                {lang === "ru" ? "Парфюм: Maison De Mari" : "Atirlar: Maison De Mari"}
+              </a>
+            </li>
           </ul>
         </div>
         <div>

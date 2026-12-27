@@ -8,11 +8,11 @@ import { showcaseStart, type Zone } from "@/lib/showcase";
 
 export const SHOWCASE = {
   ru: {
-    beauty: { tab: "Косметика и парфюм", title: "Витрина", lead: "Каждая таблетка — бренд. Нажмите на неё, и откроются все его товары." },
+    beauty: { tab: "Косметика", title: "Витрина", lead: "Каждая таблетка — бренд. Нажмите на неё, и откроются все его товары." },
     more: { tab: "Сумки и техника", title: "Сумки и техника", lead: "Косметички, стайлеры, украшения и подарки для дома. Нажмите на фото и посмотрите в зеркало." },
   },
   uz: {
-    beauty: { tab: "Kosmetika va atirlar", title: "Vitrina", lead: "Har bir tus — brend. Bosing va uning barcha mahsulotlari ochiladi." },
+    beauty: { tab: "Kosmetika", title: "Vitrina", lead: "Har bir tus — brend. Bosing va uning barcha mahsulotlari ochiladi." },
     more: { tab: "Sumkalar va texnika", title: "Sumkalar va texnika", lead: "Kosmetichkalar, staylerlar, taqinchoqlar va uy uchun sovg‘alar. Rasmni bosing va oynaga qarang." },
   },
 } as const;

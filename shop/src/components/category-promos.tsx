@@ -6,7 +6,7 @@ import Link from "next/link";
 import { MORE_CATEGORIES, products, type Category } from "@/data/products";
 import { countOf } from "@/data/totals";
 import { getDict, type Locale } from "@/lib/i18n";
-import { formatPrice } from "@/lib/site";
+import { formatPrice, MARI } from "@/lib/site";
 import { SHOWCASE } from "@/components/showcase-page";
 import { Tilt } from "@/components/tilt";
 
@@ -34,6 +34,7 @@ const FOCUS: Partial<Record<Category, string>> = {
   skin: "object-[center_35%]",
 };
 
+// Парфюм продаёт бутик-партнёр: плитка ведёт на его сайт, своих ароматов здесь нет.
 // Порядок и размер плиток: макияж — главный, уход и парфюм — широкие, ряды заполняются без пустот
 const TILES: Category[] = ["makeup", "skin", "fragrance", "hair", "body", "tools", "sets"];
 const SPAN: Partial<Record<Category, string>> = {
@@ -54,13 +55,15 @@ export function CategoryPromos({ lang }: { lang: Locale }) {
         {t.promo.title}
       </h2>
       <div className="grid auto-rows-[11rem] grid-cols-2 gap-3 sm:auto-rows-[13rem] md:grid-cols-4 md:gap-4 xl:auto-rows-[16rem]">
-        {TILES.filter((c) => countOf(c) > 0).map((c) => {
+        {TILES.filter((c) => c === "fragrance" || countOf(c) > 0).map((c) => {
           const cover = bannerFor(c) ?? products.find((p) => p.slug === COVER[c])?.images[0];
           const big = c === "makeup";
+          const partner = c === "fragrance";
           return (
             <Tilt key={c} className={SPAN[c] ?? ""} max={big ? 4 : 7} radius="1rem">
             <Link
-              href={`/${lang}/c/${c}`}
+              href={partner ? (lang === "uz" ? `${MARI.site}uz/` : MARI.site) : `/${lang}/c/${c}`}
+              {...(partner ? { target: "_blank", rel: "noopener" } : {})}
               className="card-3d group relative flex h-full overflow-hidden rounded-2xl bg-well"
             >
               {cover ? (
@@ -82,10 +85,10 @@ export function CategoryPromos({ lang }: { lang: Locale }) {
                   >
                     {t.categories[c]}
                   </span>
-                  <span className={`mt-1 block text-paper/80 ${big ? "text-sm sm:text-base" : "hidden text-sm sm:block"}`}>
+                  <span className={`mt-1 block text-paper/80 ${big ? "text-sm sm:text-base" : partner ? "text-sm" : "hidden text-sm sm:block"}`}>
                     {t.categoryLead[c]}
                   </span>
-                  <span className="mt-1.5 block text-xs text-paper/70">{t.catalog.found(countOf(c))}</span>
+                  {partner ? null : <span className="mt-1.5 block text-xs text-paper/70">{t.catalog.found(countOf(c))}</span>}
                 </span>
                 <span
                   className={`hidden shrink-0 items-center rounded-full bg-paper px-4 py-2 text-sm font-semibold text-ink transition-colors group-hover:bg-rose group-hover:text-white sm:inline-flex ${

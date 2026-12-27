@@ -9,6 +9,9 @@ export const TELEGRAM = {
   managers: ["beautybrandcosmetics", "beautybranduzz"],
 };
 
+/** Парфюмерный бутик-партнёр: те же адреса, свой сайт и канал */
+export const MARI = { site: "https://www.maisondemari.store/", channel: "https://t.me/Maisondemari" };
+
 export const PHONE = { display: "+998 90 000 41 17", tel: "+998900004117" };
 
 /** Магазины. hours — [открытие, закрытие] по Ташкенту (UTC+5), одинаковые каждый день */

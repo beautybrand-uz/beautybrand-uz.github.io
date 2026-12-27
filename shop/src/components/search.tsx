@@ -177,7 +177,7 @@ export function SearchDialog({ lang }: { lang: Locale }) {
               <div>
                 <p className="text-sm font-semibold">{t.sections}</p>
                 <ul className="mt-3 flex flex-wrap gap-2">
-                  {ALL_CATEGORIES.map((c) => (
+                  {ALL_CATEGORIES.filter((c) => c !== "fragrance").map((c) => (
                     <li key={c}>
                       <Link href={`/${lang}/c/${c}`} onClick={close} className={`block ${chip}`}>
                         {d.categories[c]}

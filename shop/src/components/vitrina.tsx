@@ -128,7 +128,7 @@ export function Vitrina({ lang, zone, start }: { lang: Locale; zone: Zone; start
   const quick = p.variants?.[0]?.label;
   const ofBrand = countOf(p.brand);
   const href = productHref(lang, p);
-  const cats = byBrand ? CATEGORIES : MORE_CATEGORIES.filter((c) => list.some((x) => x.category === c));
+  const cats = byBrand ? CATEGORIES.filter((c) => c !== "fragrance") : MORE_CATEGORIES.filter((c) => list.some((x) => x.category === c));
 
   const choose = (s: string) => {
     setTouched(true);

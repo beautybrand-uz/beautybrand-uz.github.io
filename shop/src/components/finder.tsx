@@ -33,23 +33,18 @@ const T = {
   },
 } as const;
 
-const COLOR: Record<Goal, string> = { glow: "#eab9a4", eyes: "#8f6248", lips: "#b8475c", hair: "#cfa562", skin: "#efdccb", gift: "#824a67" };
-const ICON: Record<Goal, React.ReactNode> = {
-  glow: <path d="M12 3.5c.7 4.6 3.4 7.6 8.5 8.5-5.1.9-7.8 3.9-8.5 8.5-.7-4.6-3.4-7.6-8.5-8.5 5.1-.9 7.8-3.9 8.5-8.5Z" />,
-  eyes: (
-    <>
-      <path d="M3 13c2.4-3.7 5.4-5.5 9-5.5s6.6 1.8 9 5.5c-2.4 3-5.4 4.5-9 4.5S5.4 16 3 13Z" />
-      <circle cx="12" cy="12.6" r="2.6" />
-      <path d="M6.5 8.3 5.2 6.2M12 7.5V4.8M17.5 8.3l1.3-2.1" />
-    </>
-  ),
-  lips: <path d="M3 12c2.8-2.9 5.3-4.8 7-4.8.9 0 1.5.5 2 1.1.5-.6 1.1-1.1 2-1.1 1.7 0 4.2 1.9 7 4.8-2.5 3.5-5.5 5.2-9 5.2S5.5 15.5 3 12Zm0 0c3.5.6 6.5.3 9-.4 2.5.7 5.5 1 9 .4" />,
-  hair: <path d="M7 3.5c-3 4 3 6 0 10.5-1.2 1.9-1.2 4 0 6.5M12.2 3.5c-3 4 3 6 0 10.5-1.2 1.9-1.2 4 0 6.5M17.4 3.5c-3 4 3 6 0 10.5-1.2 1.9-1.2 4 0 6.5" />,
-  skin: <path d="M12 3.5c3.6 4.3 5.8 7.3 5.8 10.5a5.8 5.8 0 0 1-11.6 0c0-3.2 2.2-6.2 5.8-10.5ZM9 14.5a3 3 0 0 0 2.5 2.7" />,
-  gift: <path d="M4.5 11h15v9h-15zM3.5 7.5h17V11h-17zM12 7.5V20M12 7.5C9 7.5 7.5 6.5 7.5 5S10.5 3 12 7.5ZM12 7.5c3 0 4.5-1 4.5-2.5S13.5 3 12 7.5Z" />,
+const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+/** Что стоит на полке: вырезанное фото (brand/finder) — его размер и высота на полке в rem */
+const THING: Record<Goal, { w: number; h: number; tall: number }> = {
+  glow: { w: 279, h: 420, tall: 7.6 },
+  eyes: { w: 278, h: 420, tall: 7.4 },
+  lips: { w: 123, h: 420, tall: 8 },
+  hair: { w: 159, h: 420, tall: 8.1 },
+  skin: { w: 438, h: 420, tall: 5.3 },
+  gift: { w: 422, h: 420, tall: 5.6 },
 };
 
-/** «Поможем выбрать»: круглые таблетки — повод, под ними бюджет; справа сразу подходящие товары */
+/** «Поможем выбрать»: освещённые полки с настоящими вещами — повод, под ними бюджет; справа сразу подходящие товары */
 export function Finder({ lang }: { lang: Locale }) {
   const t = T[lang];
   const [goal, setGoal] = useState<Goal>("glow");
@@ -65,32 +60,32 @@ export function Finder({ lang }: { lang: Locale }) {
       </h2>
       <p className="mt-2 max-w-[56ch] text-cocoa"><Lines text={t.lead} /></p>
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:gap-8">
-        <div className="finder-case self-start rounded-[2rem] p-5 text-paper sm:p-7">
+        <div className="shelf-case self-start">
           <fieldset>
-            <legend className="text-sm font-semibold text-paper/80">{t.goal}</legend>
-            <div className="mt-4 grid grid-cols-3 gap-x-2 gap-y-4">
+            <legend className="shelf-legend">{t.goal}</legend>
+            <div className="grid grid-cols-3">
               {GOALS.map((g) => (
-                <label key={g} className="group cursor-pointer text-center">
-                  <input type="radio" name="goal" value={g} checked={goal === g} onChange={() => setGoal(g)} className="peer sr-only" />
-                  <span className="godet" data-light={g === "glow" || g === "skin" || g === "hair" ? "" : undefined} style={{ ["--p" as string]: COLOR[g] }}>
-                    <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
-                      {ICON[g]}
-                    </svg>
+                <label key={g} className="shelf-spot">
+                  <input type="radio" name="goal" value={g} checked={goal === g} onChange={() => setGoal(g)} className="sr-only" />
+                  <span className="shelf-niche">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- вырезанный предмет, размер задан в rem */}
+                    <img src={`${BASE}/brand/finder/${g}.webp`} alt="" width={THING[g].w} height={THING[g].h} loading="lazy" style={{ height: `${THING[g].tall}rem` }} />
                   </span>
-                  <span className="mt-2.5 block text-[0.8rem] leading-tight text-paper/75 transition-colors group-hover:text-paper peer-checked:font-semibold peer-checked:text-gold">
-                    {t.goals[g]}
+                  <span className="shelf-edge">
+                    <span>{t.goals[g]}</span>
                   </span>
                 </label>
               ))}
             </div>
           </fieldset>
-          <fieldset className="mt-7">
-            <legend className="text-sm font-semibold text-paper/80">{t.budget}</legend>
+          <div className="px-5 pb-6 pt-6 sm:px-7 sm:pb-7">
+          <fieldset>
+            <legend className="text-sm font-semibold">{t.budget}</legend>
             <div className="mt-3 grid grid-cols-2 gap-2">
               {keys.map((k) => (
                 <label
                   key={k || "any"}
-                  className="cursor-pointer rounded-full border border-paper/20 px-3 py-2.5 text-center text-[0.82rem] tabular-nums transition-colors hover:border-gold has-[:checked]:border-gold has-[:checked]:bg-gold has-[:checked]:font-semibold has-[:checked]:text-ink has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-gold"
+                  className="cursor-pointer rounded-full border border-ink/20 px-3 py-2.5 text-center text-[0.82rem] tabular-nums transition-colors hover:border-ink has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:font-semibold has-[:checked]:text-paper has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-rose-deep"
                 >
                   <input type="radio" name="budget" value={k} checked={budget === k} onChange={() => setBudget(k)} className="sr-only" />
                   {priceRangeLabel(k, lang)}
@@ -102,11 +97,12 @@ export function Finder({ lang }: { lang: Locale }) {
             href={telegramLink(TELEGRAM.manager, t.askText(t.goals[goal], priceRangeLabel(budget, lang)))}
             target="_blank"
             rel="noopener"
-            className="btn mt-6 w-full bg-paper text-ink hover:bg-gold"
+            className="btn mt-5 w-full bg-rose-deep text-paper hover:bg-ink"
           >
             <TelegramIcon />
             {t.ask}
           </a>
+          </div>
         </div>
         <div aria-live="polite">
           {items.length ? (

@@ -1,7 +1,7 @@
 import { PANS } from "@/data/pans";
 import { MORE_CATEGORIES, type Category, type ProductWithImages } from "@/data/products";
 
-/** beauty — косметика и парфюм, more — «Сумки и техника» */
+/** beauty — косметика и уход, more — «Сумки и техника» */
 export type Zone = "beauty" | "more";
 
 /** Таблеток на одном слое палетки: 4 ряда по 7, на телефоне 7 рядов по 4 */

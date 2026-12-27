@@ -10,21 +10,21 @@ const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 /**
  * Что стоит на столике, слева направо: адрес товара, вырезанное фото (brand/vanity), его размер в пикселях
  * и высота в миллиметрах — предметы стоят в настоящем соотношении размеров.
- * Чтобы заменить товар, нужны фото без фона и строка здесь.
+ * Парфюм сюда не ставим: для него отдельный сайт. Чтобы заменить товар, нужны фото без фона и строка здесь.
  */
 const ITEMS: { slug: string; file: string; w: number; h: number; mm: number }[] = [
   { slug: "guerlain-abeille-royale-shampoo", file: "guerlain-abeille", w: 233, h: 640, mm: 190 },
   { slug: "charlotte-tilbury-k-i-s-s-i-n-g-lipstick", file: "ct-kissing", w: 280, h: 598, mm: 100 },
-  { slug: "maison-francis-kurkdjian-baccarat-rouge-540-70-ml", file: "mfk-rouge-540", w: 296, h: 514, mm: 112 },
+  { slug: "estee-lauder-double-wear-foundation", file: "estee-double-wear", w: 302, h: 637, mm: 118 },
   { slug: "oribe-shampoo-for-beautiful-color", file: "oribe-color", w: 526, h: 871, mm: 162 },
-  { slug: "clive-christian-no-1-50-ml", file: "clive-no-1", w: 283, h: 654, mm: 128 },
+  { slug: "ysl-make-me-blush", file: "ysl-blush", w: 511, h: 572, mm: 90 },
+  { slug: "la-sultane-de-saba-amber-vanilla-patchouli-body-lotion", file: "sultane-lotion", w: 375, h: 851, mm: 172 },
   { slug: "gisou-honey-gloss-ceramide-therapy-hair-mask-230-ml", file: "gisou-honey", w: 460, h: 377, mm: 70 },
-  { slug: "mancera-instant-crush-intense-120-ml", file: "mancera-crush", w: 315, h: 753, mm: 156 },
   { slug: "bobbi-brown-luxe-lipstick", file: "bobbi-luxe", w: 334, h: 631, mm: 96 },
   { slug: "kerastase-nutritive-8h-magic-night-serum", file: "kerastase-night", w: 203, h: 639, mm: 172 },
 ];
 /** Подпись этого товара видна, пока ни на что не навели */
-const LEAD = "maison-francis-kurkdjian-baccarat-rouge-540-70-ml";
+const LEAD = "ysl-make-me-blush";
 
 const T = { ru: "Товары на столике", uz: "Stolchadagi mahsulotlar" } as const;
 
