@@ -1,8 +1,7 @@
-import { Swatch } from "@/components/swatch";
 import { notFound } from "next/navigation";
 import { CategoryPromos } from "@/components/category-promos";
 import { CategorySwatches } from "@/components/home-hero";
-import { HeroDeck } from "@/components/hero-deck";
+import { Vanity } from "@/components/vanity";
 import { FaqTeaser } from "@/components/faq";
 import { Finder } from "@/components/finder";
 import { NewArrivals } from "@/components/new-arrivals";
@@ -52,32 +51,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
 
   return (
     <>
-      {/* Первый экран внутри контейнера: текст слева, панель с героиней справа — с теми же полями, что и блоки ниже */}
-      <section className="shell grid gap-6 pt-4 lg:min-h-[min(calc(100svh-5rem),54rem)] lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-12 lg:pt-6">
-        <div className="order-2 flex min-w-0 flex-col justify-center pb-4 lg:order-1 lg:py-12">
-          <h1 className="hero-title rise font-display font-medium leading-[1.02] text-balance">
-            {t.hero.title}
-          </h1>
-          <p className="rise mt-6 max-w-[42ch] text-[1.05rem] leading-relaxed text-cocoa lg:text-lg" style={{ animationDelay: "90ms" }}>
-            <Lines text={t.hero.lead} />
-          </p>
-          {/* о компании — три факта вместо кнопок */}
-          <dl className="rise relative isolate mt-9 grid max-w-[40rem] grid-cols-3 gap-4 pt-8 sm:gap-6" style={{ animationDelay: "180ms" }}>
-            <Swatch name="brow-brown" priority className="-left-1 top-0 h-[1.1rem] w-[min(100%,34rem)] max-w-none opacity-75" />
-            {t.hero.stats(brandCounts.length).map(([value, label], i) => (
-              <div key={label} className={`min-w-0 ${i ? "border-l border-line pl-4 sm:pl-6" : ""}`}>
-                <dt className="sr-only">{label}</dt>
-                <dd className="font-display text-[1.7rem] font-medium leading-none tracking-[-0.02em] whitespace-nowrap text-rose-deep sm:text-[2.3rem] lg:text-[1.7rem] xl:text-[2.3rem]">
-                  {value}
-                </dd>
-                <dd className="mt-2 text-[0.8rem] leading-snug text-cocoa sm:text-sm">{label}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        {/* Колода хитов: смахнуть, листать стрелками, сама переворачивается */}
-        <HeroDeck lang={lang} />
-      </section>
+      <Vanity lang={lang} brands={brandCounts.length} />
 
       <CategorySwatches lang={lang} labels={t.categories} />
       <CategoryPromos lang={lang} />

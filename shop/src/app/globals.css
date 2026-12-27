@@ -204,15 +204,8 @@ body {
   from { opacity: 0; transform: translateY(18px); }
   to { opacity: 1; transform: none; }
 }
-@keyframes rise-image {
-  from { opacity: 0; transform: scale(0.96); }
-  to { opacity: 1; transform: none; }
-}
 .rise {
   animation: rise 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.rise-image {
-  animation: rise-image 900ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
 }
 .reveal {
   transition:
@@ -271,14 +264,116 @@ body {
   font-variant-numeric: lining-nums;
 }
 
-/* Заголовок первого экрана растёт с контейнером, а не с окном — не вылезает из колонки */
-.hero-title {
-  font-size: clamp(2.6rem, 8.4vw, 4rem);
+/* ——— Первый экран: туалетный столик ———
+   --u — сколько пикселей в миллиметре: ряд ровно занимает контейнер, но не выше экрана */
+.vanity {
+  --wall: #dba899;
+  --tag: 10.2rem; /* место под подписью на столе */
+  --back: clamp(2.2rem, 4vw, 3.6rem); /* сколько столешницы видно за предметами */
+  --u: 1.36px;
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  padding-top: clamp(1.75rem, 4vw, 3.25rem);
+}
+/* стена: свет падает сверху справа, к столу чуть темнее */
+.vanity::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 calc(var(--tag) + var(--back));
+  z-index: -2;
+  background:
+    linear-gradient(to top, rgba(126, 47, 68, 0.2), transparent 38%),
+    linear-gradient(250deg, #ecc7b8, var(--wall) 52%, #d39c8e);
+}
+.vanity-title {
+  font-size: clamp(2.5rem, 10.4vw, 4rem);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+.vanity-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.75rem;
+  padding: 0.75rem var(--gutter) 0;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--gutter);
+  scrollbar-width: none;
+}
+.vanity-row::-webkit-scrollbar { display: none; }
+.vanity-row li {
+  flex: none;
+  width: max(10.25rem, calc(var(--mm) * var(--r) * var(--u)));
+  scroll-snap-align: start;
+  animation: vanity-set 720ms cubic-bezier(0.23, 1, 0.32, 1) calc(140ms + var(--i) * 55ms) both;
+}
+@keyframes vanity-set {
+  from { opacity: 0; transform: translateY(-16px); }
+  to { opacity: 1; transform: none; }
+}
+.vanity-row a { display: block; outline-offset: -2px; border-radius: 0.75rem; }
+.vanity-thing {
+  position: relative;
+  display: block;
+  width: calc(var(--mm) * var(--r) * var(--u));
+  height: calc(var(--mm) * var(--u));
+  margin-inline: auto;
+}
+.vanity-thing img { position: relative; width: 100%; height: 100%; user-select: none; }
+/* тень там, где предмет касается стола */
+.vanity-thing::before {
+  content: "";
+  position: absolute;
+  inset: auto -7% -0.45rem;
+  height: 0.95rem;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(74, 32, 26, 0.55), rgba(74, 32, 26, 0.18) 60%, transparent);
+}
+.vanity-thing .vanity-mirror {
+  position: absolute;
+  inset: 100% 0 auto;
+  transform: scaleY(-1);
+  opacity: 0.2;
+  mask-image: linear-gradient(to top, #000, transparent 2.6rem);
+  pointer-events: none;
+}
+.vanity-tag {
+  display: block;
+  height: var(--tag);
+  padding: 1.7rem 0.4rem 0;
+  text-align: center;
 }
 @media (min-width: 1024px) {
-  .hero-title {
-    font-size: clamp(3.2rem, calc(var(--shell-w) * 0.039), 5.2rem);
+  .vanity { --tag: 7.9rem; --u: min(calc((var(--shell-w) - 2 * var(--gutter)) / 705), calc((100svh - 29rem) / 190)); }
+  .vanity-title { font-size: calc(var(--shell-w) * 0.0525); white-space: nowrap; }
+  .vanity-row {
+    justify-content: space-between;
+    gap: 0;
+    width: 100%;
+    max-width: var(--shell-max);
+    margin: 1.5rem auto 0;
+    overflow: visible;
   }
+  .vanity-row li { position: relative; width: calc(var(--mm) * var(--r) * var(--u)); }
+}
+/* мышь: подпись только у одного предмета — выбранного, иначе у главного */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .vanity-tag {
+    width: 13rem;
+    margin-inline: calc((100% - 13rem) / 2);
+    opacity: 0;
+    transition: opacity 200ms ease;
+  }
+  .vanity-row li:first-child .vanity-tag { margin-inline: 0; text-align: left; }
+  .vanity-row li:last-child .vanity-tag { margin-inline: calc(100% - 13rem) 0; text-align: right; }
+  .vanity-thing > img:first-child { transition: transform 320ms cubic-bezier(0.23, 1, 0.32, 1); }
+  .vanity-thing::before { transition: opacity 320ms ease, transform 320ms cubic-bezier(0.23, 1, 0.32, 1); }
+  .vanity-row a:is(:hover, :focus-visible) .vanity-tag,
+  .vanity-row:not(:has(a:is(:hover, :focus-visible))) li[data-lead] .vanity-tag { opacity: 1; }
+  .vanity-row a:is(:hover, :focus-visible) .vanity-thing > img:first-child { transform: translateY(-10px); }
+  .vanity-row a:is(:hover, :focus-visible) .vanity-thing::before { opacity: 0.55; transform: scaleX(0.86); }
 }
 
 /* ——— Шапка-палетка ——— */
@@ -410,34 +505,6 @@ body {
   .mood-card.mood-active { transform: none; }
 }
 
-/* ——— Первый экран: натюрморт медленно «дышит», карточки хитов выезжают и покачиваются ——— */
-@keyframes kenburns {
-  from { transform: scale(1.02); }
-  to { transform: scale(1.12) translate(-1.5%, -1%); }
-}
-.hero-kenburns {
-  animation: kenburns 24s ease-in-out infinite alternate;
-}
-@keyframes hit-in {
-  from { opacity: 0; transform: translateY(26px) scale(0.94); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes hit-bob {
-  0%, 100% { translate: 0 0; }
-  50% { translate: 0 -9px; }
-}
-.hit-card {
-  animation:
-    hit-in 850ms cubic-bezier(0.22, 1, 0.36, 1) both,
-    hit-bob 6s ease-in-out infinite;
-  transition: scale 400ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.hit-card:hover,
-.hit-card:focus-within {
-  scale: 1.05;
-  animation-play-state: running, paused;
-}
-
 /* Мазки-кнопки разделов: мазок прорисовывается слева направо, при наведении — чуть ярче и крупнее */
 @keyframes paint-in {
   from { clip-path: inset(0 100% 0 0); }
@@ -471,7 +538,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-kenburns, .hit-card, .pick-dot, .cat-swatch img, .reviews-track { animation: none !important; }
+  .pick-dot, .cat-swatch img, .reviews-track { animation: none !important; }
 }
 
 /* «Хит продаж»: золотой блик пробегает по значку раз в несколько секунд */
@@ -516,26 +583,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .na-progress, .na-front { animation: none !important; }
   .na-back { transition: none; }
-}
-
-/* Колода хитов: фон медленно «дышит», рука-подсказка покачивается */
-@keyframes deck-glow {
-  0%, 100% { transform: scale(1); opacity: 0.4; }
-  50% { transform: scale(1.06); opacity: 0.55; }
-}
-.deck-glow {
-  animation: deck-glow 9s ease-in-out infinite;
-}
-@keyframes deck-hint {
-  0%, 70%, 100% { transform: translateX(0) rotate(0); }
-  80% { transform: translateX(-3px) rotate(-8deg); }
-  90% { transform: translateX(3px) rotate(8deg); }
-}
-.deck-hint {
-  animation: deck-hint 3.2s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .deck-glow, .deck-hint { animation: none; }
 }
 
 /* ——— 3D-рамки: светлая грань сверху, тень снизу, мягкая многослойная тень под карточкой ——— */
