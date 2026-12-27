@@ -1,4 +1,4 @@
-# Сайт на GitHub Pages: https://beautybrand-uz.github.io/ (и старый адрес malik-alaska2.github.io/beautybrand/)
+# Сайт на GitHub Pages: https://beautybrand.uz/ (репозиторий beautybrand-uz.github.io)
 name: Deploy shop to GitHub Pages
 
 on:
@@ -49,6 +49,10 @@ jobs:
           <script>location.replace((navigator.language || "").toLowerCase().startsWith("uz") ? "./uz/" : "./ru/");</script>
           </head><body><a href="./ru/">BeautyBrand Uz</a></body></html>
           HTML
+      # свой домен: ветка gh-pages каждый раз пишется заново, без файла CNAME GitHub отвяжет домен
+      - name: Custom domain
+        if: github.repository == 'beautybrand-uz/beautybrand-uz.github.io'
+        run: echo "beautybrand.uz" > out/CNAME
       # публикация веткой gh-pages (Pages → Deploy from a branch → gh-pages)
       - name: Publish to gh-pages
         working-directory: shop/out
